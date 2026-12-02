@@ -230,7 +230,10 @@ export function withTasks(events, tasks) {
   const kept = [];
   for (const event of events) {
     const id = mirroredTaskId(event);
-    const task = id === null ? undefined : byId.get(id);
+    const found = id === null ? undefined : byId.get(id);
+    // A mirror falls on the task's due day: another event that only links the task stays an event.
+    const task =
+      found !== undefined && (event.allDay ? event.date : dayOf(event.start)) === found.date ? found : undefined;
     if (task === undefined) kept.push(event);
     else if (!event.allDay && !timed.has(task)) timed.set(task, event);
   }

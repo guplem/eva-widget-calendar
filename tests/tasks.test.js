@@ -185,3 +185,20 @@ test("the details, the menu and the chat of a task with a time give its time", (
     'Let us talk about my task "Water the plants", due Thu 12 Mar at 18:30, in my Home list.',
   );
 });
+
+test("an event on another day that links a known task stays an event, and the task keeps its day", () => {
+  const meeting = mirror({
+    id: "sync",
+    title: "Weekly sync",
+    startAt: "2026-03-14T10:00:00Z",
+    endAt: "2026-03-14T11:00:00Z",
+  });
+  const merged = withTasks(readEvents([meeting]), readTasks([timedTask()], lists));
+  assert.deepEqual(
+    merged.map((item) => [item.id, item.allDay]),
+    [
+      ["task-QkNYVjhoMThtZ2FsRldYaQ", true],
+      ["sync", false],
+    ],
+  );
+});
