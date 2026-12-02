@@ -761,6 +761,13 @@ button:focus-visible {
   box-shadow: none;
 }
 
+/* A timed task over another event keeps the outline that parts a stack. */
+.event.is-task.is-stacked {
+  box-shadow:
+    0 0 0 1.5px var(--panel, #ffffff),
+    0 1px 4px color-mix(in srgb, var(--ink, #1f2430) 22%, transparent);
+}
+
 .all-day-event.is-task > .event-bar,
 .event.is-task > .event-bar,
 .agenda-event.is-task > .event-bar {
