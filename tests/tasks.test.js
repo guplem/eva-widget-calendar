@@ -5,10 +5,12 @@ import {
   chatText,
   menuEntries,
   moveExample,
+  readEvents,
   readTasks,
   tasksCalendar,
   tasksCalendarId,
   whenParts,
+  withTasks,
 } from "../calendar.js";
 
 process.env.TZ = "UTC";
@@ -107,4 +109,79 @@ test("the menu of a task offers a chat and the task in Google Tasks, and the cha
   assert.equal(chatText(read), 'Let us talk about my task "Water the plants", due Thu 12 Mar, in my Home list.');
   const [done] = readTasks([task({ completed: true, listId: "nope" })], lists);
   assert.equal(chatText(done), 'Let us talk about my task "Water the plants", due Thu 12 Mar. It is done.');
+});
+
+// Google Calendar shows a task with a time as a mirror event, whose description links to the task
+// by its web id. The Tasks API id is that web id in base64url, with no padding (guplem/eva#1198).
+const mirror = (more = {}) => ({
+  id: "mirror",
+  calendarId: "work",
+  title: "Water the plants",
+  startAt: "2026-03-12T18:30:00Z",
+  endAt: "2026-03-12T19:00:00Z",
+  place: null,
+  link: "https://calendar.google.com/calendar/event?eid=abc",
+  description:
+    "Changes made to the title, description or attachments will not be saved. To make edits, please go to: https://tasks.google.com/task/BCXV8h18mgalFWXi",
+  project: null,
+  ...more,
+});
+const timedTask = (more = {}) =>
+  task({ id: "QkNYVjhoMThtZ2FsRldYaQ", link: "https://tasks.google.com/task/BCXV8h18mgalFWXi", ...more });
+
+test("a task with a time shows once, at its time, as a task with its link and its notes", () => {
+  const merged = withTasks(readEvents([mirror()]), readTasks([timedTask()], lists));
+  assert.equal(merged.length, 1);
+  const [item] = merged;
+  assert.equal(item.id, "task-QkNYVjhoMThtZ2FsRldYaQ");
+  assert.equal(item.calendarId, tasksCalendarId);
+  assert.equal(item.allDay, false);
+  assert.equal(item.start.toISOString(), "2026-03-12T18:30:00.000Z");
+  assert.equal(item.end.toISOString(), "2026-03-12T19:00:00.000Z");
+  assert.equal(item.link, "https://tasks.google.com/task/BCXV8h18mgalFWXi");
+  assert.equal(item.description, "The ones on the balcony.");
+  assert.deepEqual(item.task, { completed: false, listName: "Home" });
+});
+
+test("a task with only a date stays in the all-day row, and an event that links no known task stays an event", () => {
+  const merged = withTasks(
+    readEvents([mirror({ description: "Notes: https://tasks.google.com/task/SomeOtherTask" })]),
+    readTasks([timedTask()], lists),
+  );
+  assert.deepEqual(
+    merged.map((item) => [item.id, item.allDay]),
+    [
+      ["task-QkNYVjhoMThtZ2FsRldYaQ", true],
+      ["mirror", false],
+    ],
+  );
+});
+
+test("a mirror event of a task with no time drops, and the task stays in the all-day row", () => {
+  const merged = withTasks(
+    readEvents([mirror({ startAt: undefined, endAt: undefined, date: "2026-03-12" })]),
+    readTasks([timedTask()], lists),
+  );
+  assert.deepEqual(
+    merged.map((item) => [item.id, item.allDay, item.date]),
+    [["task-QkNYVjhoMThtZ2FsRldYaQ", true, "2026-03-12"]],
+  );
+});
+
+test("the details, the menu and the chat of a task with a time give its time", () => {
+  const [open] = withTasks(readEvents([mirror()]), readTasks([timedTask()], lists));
+  assert.deepEqual(whenParts(open), { time: "18:30–19:00", day: "Thu 12 Mar · 30 min · To do" });
+  const [done] = withTasks(readEvents([mirror()]), readTasks([timedTask({ completed: true })], lists));
+  assert.deepEqual(whenParts(done), { time: "18:30–19:00", day: "Thu 12 Mar · 30 min · Done" });
+  assert.deepEqual(
+    menuEntries(open, new Set(["chat"])).map((entry) => [entry.kind, entry.label]),
+    [
+      ["chat", "Start a chat about this task"],
+      ["google", "See in Google Tasks"],
+    ],
+  );
+  assert.equal(
+    chatText(open),
+    'Let us talk about my task "Water the plants", due Thu 12 Mar at 18:30, in my Home list.',
+  );
 });

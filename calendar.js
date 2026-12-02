@@ -205,9 +205,44 @@ export function readTasks(value, lists) {
   return tasks;
 }
 
-/** The events and the tasks in one list, in order: a task comes after the all-day events of its day. */
+/** The link to a task in the description of its mirror event: its web id is the first group. */
+const taskLinkPattern = /https:\/\/tasks\.google\.com\/task\/([A-Za-z0-9_-]+)/;
+
+/**
+ * The Tasks API id of the task that an event mirrors, or null. Google Calendar shows a task that
+ * has a time as an event whose description links to the task by its web id, and the Tasks API id
+ * is that web id in base64url, with no padding.
+ */
+export function mirroredTaskId(event) {
+  const found = typeof event.description === "string" ? taskLinkPattern.exec(event.description) : null;
+  if (found === null) return null;
+  return btoa(found[1]).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/**
+ * The events and the tasks in one list, in order: a task comes after the all-day events of its day.
+ * The Tasks API keeps only the day of a task, so an event that mirrors a known task drops, and a
+ * timed one gives the task its time: the task shows once, at its time slot (guplem/eva#1198).
+ */
 export function withTasks(events, tasks) {
-  return [...events, ...tasks].sort((a, b) => sortKey(a) - sortKey(b));
+  const byId = new Map(tasks.map((task) => [task.id.slice("task-".length).replace(/=+$/, ""), task]));
+  const timed = new Map();
+  const kept = [];
+  for (const event of events) {
+    const id = mirroredTaskId(event);
+    const task = id === null ? undefined : byId.get(id);
+    if (task === undefined) kept.push(event);
+    else if (!event.allDay && !timed.has(task)) timed.set(task, event);
+  }
+  const shown = tasks.map((task) => {
+    const event = timed.get(task);
+    if (event === undefined) return task;
+    const merged = { ...task, allDay: false, start: event.start, end: event.end };
+    delete merged.date;
+    delete merged.endDate;
+    return merged;
+  });
+  return [...kept, ...shown].sort((a, b) => sortKey(a) - sortKey(b));
 }
 
 /**
@@ -487,8 +522,12 @@ export function whenText(event) {
  * `{ time: "15:00–17:00", day: "Wed 11 Mar · 2 h" }`, `{ time: "All day", day: "Sat 14 – Sun 15 Mar · 2 days" }`.
  */
 export function whenParts(event) {
-  if (event.task !== undefined)
-    return { time: event.task.completed ? "Done" : "To do", day: `Due ${fullDay(event.date)}` };
+  if (event.task !== undefined) {
+    const status = event.task.completed ? "Done" : "To do";
+    if (event.start === undefined) return { time: status, day: `Due ${fullDay(event.date)}` };
+    const parts = whenParts({ ...event, task: undefined });
+    return { time: parts.time, day: `${parts.day} · ${status}` };
+  }
   if (event.start !== undefined) {
     const first = dayOf(event.start);
     const last = dayOf(event.end);
@@ -743,7 +782,9 @@ const cut = (text, most) => (text.length > most ? `${text.slice(0, most - 1)}…
  */
 export function chatText(event, calendarName = null) {
   if (event.task !== undefined) {
-    let text = `Let us talk about my task "${cut(event.title, 200)}", due ${fullDay(event.date)}`;
+    const due =
+      event.start === undefined ? fullDay(event.date) : `${fullDay(dayOf(event.start))} at ${clockOf(event.start)}`;
+    let text = `Let us talk about my task "${cut(event.title, 200)}", due ${due}`;
     if (event.task.listName !== null) text += `, in my ${cut(event.task.listName, 100)} list`;
     text += ".";
     if (event.task.completed) text += " It is done.";
