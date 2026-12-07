@@ -64,6 +64,22 @@ test.describe("the week view", () => {
     await expect(event(page, "Dentist")).toHaveClass(/pattern-stripes/);
   });
 
+  test("each label of the scale sits on its reference line", async ({ page }) => {
+    await open(page, "xlarge");
+    const labels = await page.locator(".scale-label").evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const box = node.getBoundingClientRect();
+        return box.top + box.height / 2;
+      }),
+    );
+    const lines = await page
+      .locator(".day-head .chart")
+      .first()
+      .locator(".chart-line")
+      .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
+    expect(labels).toHaveLength(lines.length);
+    labels.forEach((middle, index) => expect(Math.abs(middle - lines[index])).toBeLessThan(1));
+  });
   test("the legend shows the sunrise, the sunset, the UV index, the air quality and the credit", async ({ page }) => {
     await open(page, "xlarge");
     await expect(page.locator(".legend-fact")).toHaveText(["07:12", "18:51", "UV 3", "AQI 28"]);

@@ -570,10 +570,10 @@ button:focus-visible {
   justify-content: flex-end;
 }
 
+/* The scale ends where the charts end, at the bottom of the head, so each label sits on its line. */
 .scale {
   position: relative;
   height: var(--chart);
-  margin-bottom: -4px;
 }
 
 .scale-label {
