@@ -261,6 +261,57 @@ export function chartScale(temperatures, unit = "celsius") {
   return { low, high, lines };
 }
 
+/*
+ * How the sky changes around sunrise, in hours from it, as the share of night and of the warm glow.
+ * The sky starts to lighten about an hour and a half before sunrise, through the twilight, and is
+ * full day about an hour after it. Sunset is the same, the other way round.
+ */
+const dawn = [
+  { from: -1.5, night: 1, glow: 0 },
+  { from: -0.75, night: 0.6, glow: 0.5 },
+  { from: 0, night: 0.2, glow: 1 },
+  { from: 1, night: 0, glow: 0 },
+];
+
+/** The share of night and of glow at an hour, on one side of the day, by its points. */
+function sideAt(points, hour, key) {
+  if (hour <= points[0].hour) return points[0][key];
+  const after = points.findIndex((point) => point.hour >= hour);
+  if (after < 0) return points.at(-1)[key];
+  const before = points[after - 1];
+  const share = (hour - before.hour) / (points[after].hour - before.hour);
+  return before[key] + (points[after][key] - before[key]) * share;
+}
+
+const rounded = (value) => Math.round(value * 1000) / 1000;
+
+/**
+ * The stops of the night of a day's chart, from hour 0 to hour 24: `{ hour, night, glow }`, with
+ * `night` and `glow` from 0 to 1. The night fades through dawn and dusk, and a warm glow shows at
+ * sunrise and sunset. Empty with no sunrise and no sunset, such as in a polar day.
+ */
+export function twilight(sunrise, sunset) {
+  const sides = [];
+  if (typeof sunrise === "number")
+    sides.push(dawn.map((point) => ({ hour: sunrise + point.from, night: point.night, glow: point.glow })));
+  if (typeof sunset === "number")
+    sides.push(dawn.map((point) => ({ hour: sunset - point.from, night: point.night, glow: point.glow })).reverse());
+  if (sides.length === 0) return [];
+  // Out of its own side, a side gives nothing: day before dusk and after dawn.
+  const of = (hour, key) =>
+    Math.max(
+      ...sides.map((points, index) => {
+        const isDawn = typeof sunrise === "number" && index === 0;
+        if (isDawn ? hour > points.at(-1).hour : hour < points[0].hour) return 0;
+        return sideAt(points, hour, key);
+      }),
+    );
+  const hours = [0, 24, ...sides.flat().map((point) => point.hour)].filter((hour) => hour >= 0 && hour <= 24);
+  return [...new Set(hours)]
+    .sort((a, b) => a - b)
+    .map((hour) => ({ hour: rounded(hour), night: rounded(of(hour, "night")), glow: rounded(of(hour, "glow")) }));
+}
+
 /** The height of a temperature in a chart of 100 units, the top at 0. */
 export function heightOf(scale, temperature) {
   const share = (temperature - scale.low) / (scale.high - scale.low);

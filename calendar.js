@@ -11,7 +11,7 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const isoDay = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * The patterns of the side bar of an event, one for each calendar in turn. So two calendars differ
+ * The patterns of the swatch of a calendar, one for each calendar in turn. So two calendars differ
  * by more than colour: style.css draws each one.
  */
 export const patterns = ["solid", "stripes", "dots", "checks", "bands", "outline"];

@@ -14,6 +14,7 @@ import {
   pointOf,
   readForecast,
   sky,
+  twilight,
   weatherAt,
   weatherBetween,
   weatherOfDays,
@@ -79,6 +80,29 @@ test("a height in the chart: the top is the warmest, and a value outside the sca
   assert.equal(heightOf(scale, 10), 50);
   assert.equal(heightOf(scale, 20), 0);
   assert.equal(heightOf(scale, -5), 100);
+});
+
+test("the twilight: night before dawn and after dusk, a soft change around sunrise and sunset, and a glow at each", () => {
+  const stops = twilight(7, 19);
+  const at = (hour) => stops.find((stop) => stop.hour === hour);
+  assert.equal(stops[0].hour, 0);
+  assert.equal(stops.at(-1).hour, 24);
+  assert.deepEqual(at(0), { hour: 0, night: 1, glow: 0 });
+  assert.deepEqual(at(24), { hour: 24, night: 1, glow: 0 });
+  // The night fades in steps, so the change is not a hard edge.
+  const dawn = stops.filter((stop) => stop.hour > 5 && stop.hour < 8);
+  assert.ok(dawn.some((stop) => stop.night > 0 && stop.night < 1));
+  assert.equal(at(7).glow, 1);
+  assert.equal(at(19).glow, 1);
+  assert.ok(stops.every((stop, index) => index === 0 || stop.hour >= stops[index - 1].hour));
+  // At midday there is no night and no glow.
+  assert.ok(stops.filter((stop) => stop.hour > 9 && stop.hour < 17).every((stop) => stop.night === 0));
+  // A dawn near midnight is cut at the edge of the day, with the share of night of that moment.
+  const early = twilight(0.5, 23.5);
+  assert.ok(early[0].night > 0 && early[0].night < 1);
+  assert.ok(early.every((stop) => stop.hour >= 0 && stop.hour <= 24));
+  // With no sunrise and no sunset, nothing is drawn.
+  assert.deepEqual(twilight(null, null), []);
 });
 
 test("the words of the sky, the air quality and the degrees", () => {
