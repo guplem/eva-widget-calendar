@@ -20,7 +20,7 @@ This repository is a widget for Eva's home page: a small web page that Eva shows
 - Never rely on `localStorage`.
 - Never rely on a form submit, also `<form method="dialog">`: Eva's sandbox blocks it. Handle each button with a `click` listener.
 - Set a colour or a position with `element.style.setProperty`: the CSS object model is not an inline style, so Eva's policy allows it. Never write a `style` attribute.
-- Keep each calendar's Google colour, and give it a pattern of `patterns` in `calendar.js` too, so calendars differ by more than colour.
+- Keep each calendar's Google colour, and give it a pattern of `patterns` in `calendar.js` too, on its swatch in the legend and in the details of an event, so calendars differ by more than colour. An event has no side bar.
 - A tap on an event opens its menu. The menu's Google Calendar entry opens the event's `link` in a new tab, with `rel="noopener"`. Open only an `https` link. An entry that needs Eva shows only when her answer to `hello` approved its ask.
 - A pull request that adds or widens a permission of `eva-widget.json` says so in its body: a new input, a write access, the location, a host, or an ask.
 - Keep the mock files in line with the code: `config.json`, `eva/theme.css`, `example/location.json`, `example/google-calendar/` and `example/google-tasks/`. The mock events and tasks start on 2026-01-01, with no time zone offset: the widget moves them so that this day is today. Keep `exampleAnchor` in `main.js` in line with them.

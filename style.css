@@ -187,18 +187,14 @@ button:focus-visible {
   fill: var(--warn, #d99a00);
 }
 
-/* --- The side bar of an event: the colour of its calendar, and one pattern per calendar ------------ */
+/* --- The swatch of a calendar: its colour, and one pattern per calendar ------------------------- */
 
-.event-bar {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 6px;
+.legend-swatch {
   background: var(--calendar-colour, var(--accent, #3b82f6));
 }
 
-.pattern-stripes .event-bar {
+.pattern-stripes .legend-swatch,
+.legend-swatch.pattern-stripes {
   background: repeating-linear-gradient(
     135deg,
     var(--calendar-colour, var(--accent, #3b82f6)) 0 2px,
@@ -206,12 +202,14 @@ button:focus-visible {
   );
 }
 
-.pattern-dots .event-bar {
+.pattern-dots .legend-swatch,
+.legend-swatch.pattern-dots {
   background: radial-gradient(circle, var(--calendar-colour, var(--accent, #3b82f6)) 1.3px, transparent 1.7px) 0 0 / 4px
     4px;
 }
 
-.pattern-checks .event-bar {
+.pattern-checks .legend-swatch,
+.legend-swatch.pattern-checks {
   background: conic-gradient(
       var(--calendar-colour, var(--accent, #3b82f6)) 25%,
       transparent 0 50%,
@@ -221,7 +219,8 @@ button:focus-visible {
     0 0 / 6px 6px;
 }
 
-.pattern-bands .event-bar {
+.pattern-bands .legend-swatch,
+.legend-swatch.pattern-bands {
   background: repeating-linear-gradient(
     to bottom,
     var(--calendar-colour, var(--accent, #3b82f6)) 0 4px,
@@ -229,17 +228,23 @@ button:focus-visible {
   );
 }
 
-.pattern-outline .event-bar {
+.pattern-outline .legend-swatch,
+.legend-swatch.pattern-outline {
   background: transparent;
   box-shadow: inset 2px 0 0 var(--calendar-colour, var(--accent, #3b82f6));
 }
 
-/* A pattern with gaps keeps a thin edge, so its bar still reads as one bar. */
-.pattern-stripes .event-bar,
-.pattern-dots .event-bar,
-.pattern-checks .event-bar,
-.pattern-bands .event-bar,
-.pattern-outline .event-bar {
+/* A pattern with gaps keeps a thin edge, so its swatch still reads as one shape. */
+.pattern-stripes .legend-swatch,
+.legend-swatch.pattern-stripes,
+.pattern-dots .legend-swatch,
+.legend-swatch.pattern-dots,
+.pattern-checks .legend-swatch,
+.legend-swatch.pattern-checks,
+.pattern-bands .legend-swatch,
+.legend-swatch.pattern-bands,
+.pattern-outline .legend-swatch,
+.legend-swatch.pattern-outline {
   box-shadow: inset 0 0 0 1px var(--calendar-colour, var(--accent, #3b82f6));
 }
 
@@ -260,7 +265,7 @@ button:focus-visible {
   flex-direction: column;
   gap: 2px;
   min-height: 0;
-  padding: 6px 8px 6px 14px;
+  padding: 6px 10px;
   border-radius: 12px;
   background: var(--chip, #eef0f5);
   overflow: hidden;
@@ -377,7 +382,7 @@ button:focus-visible {
   align-items: baseline;
   gap: 8px;
   min-width: 0;
-  padding: 6px 10px 6px 14px;
+  padding: 6px 10px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--calendar-colour, var(--accent, #3b82f6)) 10%, var(--chip, #eef0f5));
   overflow: hidden;
@@ -737,7 +742,7 @@ button:focus-visible {
 .event {
   position: absolute;
   min-width: 0;
-  padding: 3px 5px 3px 11px;
+  padding: 3px 5px;
   border-radius: 7px;
   overflow: hidden;
   line-height: 1.25;
@@ -757,7 +762,7 @@ button:focus-visible {
   outline-offset: 0;
 }
 
-/* A task: a box to tick before its title, a dashed outline in place of a filled bar, so it never
+/* A task: a box to tick before its title, a dashed outline, so it never
    reads as an event. A done task is struck through and dim. A task with a time, from its mirror
    event of Google Calendar, is a block of the time grid with the same look. */
 .all-day-event.is-task,
@@ -779,16 +784,6 @@ button:focus-visible {
   box-shadow:
     0 0 0 1.5px var(--panel, #ffffff),
     0 1px 4px color-mix(in srgb, var(--ink, #1f2430) 22%, transparent);
-}
-
-.all-day-event.is-task > .event-bar,
-.event.is-task > .event-bar,
-.agenda-event.is-task > .event-bar {
-  display: none;
-}
-
-.event.is-task {
-  padding-left: 5px;
 }
 
 /* The key of the tasks in the legend: a box to tick, as before each task. */
@@ -871,17 +866,12 @@ button:focus-visible {
   color: var(--muted, #5d6475);
 }
 
-.event.is-past .event-bar,
-.all-day-event.is-past .event-bar {
-  opacity: 0.5;
-}
-
 .all-day-event {
   position: relative;
   z-index: 1;
   min-width: 0;
   margin: 0 3px;
-  padding: 2px 5px 2px 11px;
+  padding: 2px 5px;
   border-radius: 6px;
   overflow: hidden;
   line-height: 1.25;

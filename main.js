@@ -381,7 +381,7 @@ function icon(kind, isDay = true) {
 
 const unknownCalendar = { name: "Calendar", color: null, pattern: "solid" };
 
-/** Gives a node the colour of a calendar and the pattern of its side bar. */
+/** Gives a node the colour of a calendar, and the pattern of its swatch in the legend and the menu. */
 function paint(node, calendarId) {
   const calendar = state.calendars.get(calendarId) ?? unknownCalendar;
   node.classList.add(`pattern-${calendar.pattern}`);
@@ -413,7 +413,6 @@ function eventNode(event, className, place) {
     node.classList.add("is-task");
     if (event.task.completed) node.classList.add("is-done");
   }
-  node.append(element("span", "event-bar"));
   return paint(node, event.calendarId);
 }
 
@@ -725,7 +724,7 @@ function legend(withWeather) {
     key.type = "button";
     key.dataset.calendar = calendar.id;
     key.setAttribute("aria-pressed", String(shown));
-    const swatch = element("span", "legend-swatch event-bar");
+    const swatch = element("span", "legend-swatch");
     key.append(swatch, element("span", "legend-name", calendar.name));
     paint(key, calendar.id);
     if (calendar.id === tasksCalendarId) key.classList.add("is-tasks");
@@ -1107,7 +1106,7 @@ function calendarLine(event) {
   const calendar = state.calendars.get(event.calendarId) ?? unknownCalendar;
   const name = element("span", "tooltip-calendar");
   const text = (event.task?.listName ?? null) === null ? calendar.name : `${calendar.name} · ${event.task.listName}`;
-  name.append(paint(element("span", "legend-swatch event-bar"), event.calendarId), text);
+  name.append(paint(element("span", "legend-swatch"), event.calendarId), text);
   return name;
 }
 

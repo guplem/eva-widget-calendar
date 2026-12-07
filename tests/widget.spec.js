@@ -64,6 +64,12 @@ test.describe("the week view", () => {
     await expect(event(page, "Dentist")).toHaveClass(/pattern-stripes/);
   });
 
+  test("an event has no side bar; the legend keeps the pattern of each calendar", async ({ page }) => {
+    await open(page, "xlarge");
+    await expect(page.locator(".event .event-bar")).toHaveCount(0);
+    await expect(page.locator(".legend-swatch")).toHaveCount(5);
+  });
+
   test("the night of each chart fades through dawn and dusk", async ({ page }) => {
     await open(page, "xlarge");
     const chart = page.locator(".day-head .chart").first();
@@ -73,6 +79,7 @@ test.describe("the week view", () => {
     expect(offsets.some((value) => value > 0 && value < 1)).toBe(true);
     await expect(chart.locator(".chart-glow")).toHaveCount(1);
   });
+
   test("each label of the scale sits on its reference line", async ({ page }) => {
     await open(page, "xlarge");
     const labels = await page.locator(".scale-label").evaluateAll((nodes) =>
@@ -89,6 +96,7 @@ test.describe("the week view", () => {
     expect(labels).toHaveLength(lines.length);
     labels.forEach((middle, index) => expect(Math.abs(middle - lines[index])).toBeLessThan(1));
   });
+
   test("the legend shows the sunrise, the sunset, the UV index, the air quality and the credit", async ({ page }) => {
     await open(page, "xlarge");
     await expect(page.locator(".legend-fact")).toHaveText(["07:12", "18:51", "UV 3", "AQI 28"]);
@@ -463,7 +471,7 @@ test.describe("the details of an event", () => {
     await expect(tooltip(page).locator(".when-time")).toHaveText("14:00–15:30");
     await expect(tooltip(page).locator(".when-day")).toHaveText("Thu 12 Mar · 1 h 30 min");
     await expect(tooltip(page).locator(".tooltip-calendar")).toHaveText("Work");
-    await expect(tooltip(page).locator(".tooltip-calendar .event-bar")).toHaveCount(1);
+    await expect(tooltip(page).locator(".tooltip-calendar .legend-swatch")).toHaveCount(1);
     await expect(tooltip(page).locator(".tooltip-place")).toHaveText("Room B");
     await expect(tooltip(page).locator(".weather-sky")).toHaveText("Light rain");
     await expect(tooltip(page).locator(".weather-degrees")).toHaveText(/^\d+°–\d+°$/);
