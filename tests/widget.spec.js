@@ -64,6 +64,15 @@ test.describe("the week view", () => {
     await expect(event(page, "Dentist")).toHaveClass(/pattern-stripes/);
   });
 
+  test("the night of each chart fades through dawn and dusk", async ({ page }) => {
+    await open(page, "xlarge");
+    const chart = page.locator(".day-head .chart").first();
+    const offsets = await chart
+      .locator(".chart-night-fade stop")
+      .evaluateAll((stops) => stops.map((stop) => Number(stop.getAttribute("stop-opacity"))));
+    expect(offsets.some((value) => value > 0 && value < 1)).toBe(true);
+    await expect(chart.locator(".chart-glow")).toHaveCount(1);
+  });
   test("each label of the scale sits on its reference line", async ({ page }) => {
     await open(page, "xlarge");
     const labels = await page.locator(".scale-label").evaluateAll((nodes) =>

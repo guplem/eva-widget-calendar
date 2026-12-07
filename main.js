@@ -51,6 +51,7 @@ import {
   pointOf,
   readForecast,
   sky,
+  twilight,
   weatherAt,
   weatherBetween,
   weatherOfDays,
@@ -648,6 +649,9 @@ function trimToFit(box) {
 
 // --- The time grid --------------------------------------------------------------------------------
 
+/** A count of the drawn charts, so the id of each gradient is unique in the page. */
+let chartCount = 0;
+
 /** One day's chart: night, rain bars, the temperature line on the shared scale, and now. */
 function dayChart(day, next, scale, now) {
   const chart = svg("svg", {
@@ -656,10 +660,33 @@ function dayChart(day, next, scale, now) {
     preserveAspectRatio: "none",
     "aria-hidden": "true",
   });
-  if (day.sunrise !== null)
-    chart.append(svg("rect", { class: "chart-night", x: 0, y: 0, width: day.sunrise, height: 100 }));
-  if (day.sunset !== null)
-    chart.append(svg("rect", { class: "chart-night", x: day.sunset, y: 0, width: 24 - day.sunset, height: 100 }));
+  const stops = twilight(day.sunrise, day.sunset);
+  if (stops.length > 0) {
+    // The night fades through dawn and dusk, and a warm glow shows at sunrise and sunset.
+    chartCount += 1;
+    const fade = (name) =>
+      svg("linearGradient", {
+        class: `chart-${name}-fade`,
+        id: `${name}-${String(chartCount)}`,
+        gradientUnits: "userSpaceOnUse",
+        x1: 0,
+        x2: 24,
+      });
+    const night = fade("night");
+    const glow = fade("glow");
+    for (const stop of stops) {
+      const offset = String(stop.hour / 24);
+      night.append(svg("stop", { offset, "stop-opacity": stop.night }));
+      glow.append(svg("stop", { offset, "stop-opacity": stop.glow }));
+    }
+    const defs = svg("defs");
+    defs.append(night, glow);
+    chart.append(
+      defs,
+      svg("rect", { class: "chart-night", x: 0, y: 0, width: 24, height: 100, fill: `url(#${night.id})` }),
+      svg("rect", { class: "chart-glow", x: 0, y: 0, width: 24, height: 100, fill: `url(#${glow.id})` }),
+    );
+  }
   for (const line of scale.lines) {
     const y = heightOf(scale, line);
     chart.append(svg("line", { class: "chart-line", x1: 0, x2: 24, y1: y, y2: y }));

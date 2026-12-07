@@ -504,9 +504,22 @@ button:focus-visible {
   margin: 2px -6px -4px;
 }
 
+/* The night fades through dawn and dusk: each stop of its gradient gives the share of night. */
 .chart-night {
-  fill: var(--ink, #1f2430);
-  opacity: 0.08;
+  opacity: 0.1;
+}
+
+.chart-night-fade stop {
+  stop-color: var(--ink, #1f2430);
+}
+
+/* The warm light of sunrise and sunset. */
+.chart-glow {
+  opacity: 0.16;
+}
+
+.chart-glow-fade stop {
+  stop-color: var(--warn, #d99a00);
 }
 
 .chart-line {
