@@ -534,6 +534,29 @@ button:focus-visible {
   stop-color: color-mix(in oklch, var(--ink, #1f2430) 55%, #3f63b8);
 }
 
+/*
+ * On a dark panel the ink is light, so a shaded night would read lighter than the day. A dark theme
+ * lights the day instead, and the night stays the plain background.
+ */
+.chart-day {
+  display: none;
+  opacity: 0.1;
+}
+
+.chart-day-fade stop {
+  stop-color: color-mix(in oklch, var(--ink, #1f2430) 70%, #7fa6ff);
+}
+
+@media (prefers-color-scheme: dark) {
+  .chart-night {
+    display: none;
+  }
+
+  .chart-day {
+    display: inline;
+  }
+}
+
 .chart-line {
   stroke: var(--muted, #5d6475);
   stroke-width: 1;
