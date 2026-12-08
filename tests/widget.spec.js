@@ -98,6 +98,9 @@ test.describe("the week view", () => {
     const path = await chart.locator(".chart-clouds").getAttribute("d");
     expect(path.startsWith("M0,0 ")).toBe(true);
     expect(path).toContain(",100");
+    // A veil at half strength: the rain and the night still show through it.
+    const veil = await chart.locator(".chart-clouds").evaluate((node) => getComputedStyle(node).opacity);
+    expect(veil).toBe("0.5");
     // A bar's height is its chance of rain, over the whole chart; its shade is its millimetres.
     const bar = chart.locator(".chart-rain").first();
     await expect(bar).toHaveAttribute("height", "60");
