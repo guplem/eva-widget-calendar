@@ -760,21 +760,30 @@ function dayChart(day, next, scale, now) {
   });
   const stops = twilight(day.sunrise, day.sunset);
   if (stops.length > 0) {
-    // The night fades smoothly through dawn and dusk.
+    // The night fades smoothly through dawn and dusk. The day is the same fade turned over: a dark
+    // theme lights the day instead of shading the night (style.css shows one of the two).
     chartCount += 1;
-    const night = svg("linearGradient", {
-      class: "chart-night-fade",
-      id: `night-${String(chartCount)}`,
-      gradientUnits: "userSpaceOnUse",
-      x1: 0,
-      x2: 24,
-    });
-    for (const stop of stops) night.append(svg("stop", { offset: String(stop.hour / 24), "stop-opacity": stop.night }));
+    const fade = (name) =>
+      svg("linearGradient", {
+        class: `chart-${name}-fade`,
+        id: `${name}-${String(chartCount)}`,
+        gradientUnits: "userSpaceOnUse",
+        x1: 0,
+        x2: 24,
+      });
+    const night = fade("night");
+    const light = fade("day");
+    for (const stop of stops) {
+      const offset = String(stop.hour / 24);
+      night.append(svg("stop", { offset, "stop-opacity": stop.night }));
+      light.append(svg("stop", { offset, "stop-opacity": Math.round((1 - stop.night) * 1000) / 1000 }));
+    }
     const defs = svg("defs");
-    defs.append(night);
+    defs.append(night, light);
     chart.append(
       defs,
       svg("rect", { class: "chart-night", x: 0, y: 0, width: 24, height: 100, fill: `url(#${night.id})` }),
+      svg("rect", { class: "chart-day", x: 0, y: 0, width: 24, height: 100, fill: `url(#${light.id})` }),
     );
   }
   for (const line of scale.lines) {

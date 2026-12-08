@@ -99,6 +99,28 @@ test.describe("the week view", () => {
     await expect(chart.locator(".chart-glow")).toHaveCount(0);
   });
 
+  test("in dark mode the day is the lit band of the chart, and the night stays the plain background", async ({
+    page,
+  }) => {
+    const shown = (chart, name) => chart.locator(name).evaluate((node) => getComputedStyle(node).display);
+    await open(page, "xlarge");
+    let chart = page.locator(".day-head .chart").first();
+    expect(await shown(chart, ".chart-night")).not.toBe("none");
+    expect(await shown(chart, ".chart-day")).toBe("none");
+    // The day is the night turned over: none at midnight, full at midday, the same fade between.
+    const day = await chart
+      .locator(".chart-day-fade stop")
+      .evaluateAll((stops) => stops.map((stop) => Number(stop.getAttribute("stop-opacity"))));
+    expect(day[0]).toBe(0);
+    expect(day.at(-1)).toBe(0);
+    expect(Math.max(...day)).toBe(1);
+    expect(day.some((value) => value > 0 && value < 1)).toBe(true);
+    await page.emulateMedia({ colorScheme: "dark" });
+    chart = page.locator(".day-head .chart").first();
+    await expect.poll(() => shown(chart, ".chart-night")).toBe("none");
+    expect(await shown(chart, ".chart-day")).not.toBe("none");
+  });
+
   test("each chart draws, back to front, the night, the rain, the clouds from the top and the temperature", async ({
     page,
   }) => {
