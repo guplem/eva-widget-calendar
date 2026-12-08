@@ -578,6 +578,21 @@ button:focus-visible {
   vector-effect: non-scaling-stroke;
 }
 
+/* The temperature and the rain during that event, in its calendar's colour too. */
+.chart-event-weather {
+  overflow: hidden;
+}
+
+.chart-event-weather .chart-temperature {
+  stroke: var(--calendar-colour, var(--accent, #3b82f6));
+  stroke-width: 2.5;
+}
+
+.chart-event-weather .chart-rain {
+  fill: var(--calendar-colour, var(--accent, #3b82f6));
+  opacity: 0.7;
+}
+
 .grid.is-hovering .chart-marker {
   display: block;
 }
@@ -627,6 +642,12 @@ button:focus-visible {
 
 .readout-rain {
   color: var(--accent-ink, #2563eb);
+}
+
+/* On an event, the weather of that moment is the weather during the event: in its colour. */
+.readout.is-event .readout-temperature,
+.readout.is-event .readout-rain {
+  color: color-mix(in srgb, var(--calendar-colour, var(--accent, #3b82f6)) 80%, var(--ink, #1f2430));
 }
 
 .grid.is-hovering .readout {
@@ -1111,6 +1132,11 @@ button:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+}
+
+.weather-where {
+  color: color-mix(in srgb, currentColor 75%, transparent);
+  font-size: 11px;
 }
 
 .weather-rain .line-icon {
