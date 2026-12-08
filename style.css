@@ -557,6 +557,13 @@ button:focus-visible {
   opacity: 0.5;
 }
 
+/* On a dark panel the muted grey is light: a lighter veil keeps the chart readable. */
+@media (prefers-color-scheme: dark) {
+  .chart-clouds {
+    opacity: 0.3;
+  }
+}
+
 .chart-temperature {
   fill: none;
   stroke: var(--muted, #5d6475);
