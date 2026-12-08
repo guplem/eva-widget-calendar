@@ -102,6 +102,7 @@ test("the menu of a task offers a chat and the task in Google Tasks, and the cha
   assert.deepEqual(
     menuEntries(read, new Set(["chat", "open"])).map((entry) => [entry.kind, entry.label]),
     [
+      ["details", "See details"],
       ["chat", "Start a chat about this task"],
       ["google", "See in Google Tasks"],
     ],
@@ -176,6 +177,7 @@ test("the details, the menu and the chat of a task with a time give its time", (
   assert.deepEqual(
     menuEntries(open, new Set(["chat"])).map((entry) => [entry.kind, entry.label]),
     [
+      ["details", "See details"],
       ["chat", "Start a chat about this task"],
       ["google", "See in Google Tasks"],
     ],

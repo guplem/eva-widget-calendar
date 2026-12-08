@@ -454,6 +454,8 @@ const lineIcons = {
     ["rect", { x: 2.5, y: 2.5, width: 11, height: 11, rx: 2.5 }],
     ["path", { d: "M5.2 8.2 7.2 10.2 10.9 5.9" }],
   ],
+  close: [["path", { d: "M4 4l8 8M12 4l-8 8" }]],
+  details: [["path", { d: "M9.5 2.5h4v4M13.5 2.5 9.3 6.7M6.5 13.5h-4v-4M2.5 13.5l4.2-4.2" }]],
   google: [
     ["rect", { x: 2.3, y: 3.2, width: 11.4, height: 10.5, rx: 1.5 }],
     ["path", { d: "M2.3 6.6h11.4M5.3 1.8v2.8M10.7 1.8v2.8" }],
@@ -1316,8 +1318,71 @@ function menuItem(entry, event) {
   button.type = "button";
   button.setAttribute("role", "menuitem");
   button.tabIndex = -1;
-  button.addEventListener("click", () => void runAsk(entry.kind, event));
+  button.addEventListener("click", () => {
+    if (entry.kind === "details") openDetails(menu.key, event);
+    else void runAsk(entry.kind, event);
+  });
   return button;
+}
+
+// --- The details of an event, in full ------------------------------------------------------------
+
+/**
+ * The menu's "See details" opens a dialog with the whole event: its calendar, its time, its place,
+ * the forecast, its project, its whole description and its link, as text that the person can
+ * select and copy. Close, Escape or a tap outside it closes it, and gives the focus back to the
+ * event.
+ */
+const details = { node: null, key: null };
+
+function detailsNode() {
+  if (details.node === null) {
+    details.node = element("dialog", "details");
+    details.node.setAttribute("aria-labelledby", "event-details-title");
+    // A tap on the backdrop lands on the dialog itself, never on its content.
+    details.node.addEventListener("click", (event) => {
+      if (event.target === details.node) details.node.close();
+    });
+    details.node.addEventListener("close", () => {
+      const target = details.key === null ? null : findKey(details.key);
+      details.key = null;
+      if (target !== null) focusQuietly(target);
+    });
+    root.append(details.node);
+  }
+  return details.node;
+}
+
+function openDetails(key, event) {
+  closeMenu(false);
+  hideTooltip();
+  const node = detailsNode();
+  const title = element("h2", "details-title", event.title);
+  title.id = "event-details-title";
+  const close = element("button", "details-close");
+  close.type = "button";
+  close.setAttribute("aria-label", "Close");
+  close.append(lineIcon("close"));
+  close.addEventListener("click", () => node.close());
+  const head = element("div", "details-head");
+  head.append(title, close);
+  const body = element("div", "details-body");
+  body.append(...detailLines(event));
+  if (event.link !== null) {
+    const link = element(
+      "a",
+      "details-link",
+      event.task === undefined ? "See in Google Calendar" : "See in Google Tasks",
+    );
+    link.href = event.link;
+    link.target = "_blank";
+    link.rel = "noopener";
+    body.append(detailRow("details-google", lineIcon("google"), link));
+  }
+  node.replaceChildren(head, body);
+  details.key = key;
+  if (!node.open) node.showModal();
+  close.focus({ preventScroll: true });
 }
 
 const askFailures = {

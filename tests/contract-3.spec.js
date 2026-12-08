@@ -197,8 +197,8 @@ test.describe("the menu of an event", () => {
     context.on("page", (other) => opened.push(other));
     await event(page, "Deep work").click();
     await expect(menu(page)).toBeVisible();
-    await expect(items(page)).toHaveText(["See in Google Calendar"]);
-    const google = items(page).first();
+    await expect(items(page)).toHaveText(["See details", "See in Google Calendar"]);
+    const google = items(page).nth(1);
     await expect(google).toHaveAttribute("href", "https://calendar.google.com/calendar/");
     await expect(google).toHaveAttribute("target", "_blank");
     await expect(google).toHaveAttribute("rel", "noopener");
@@ -213,13 +213,14 @@ test.describe("the menu of an event", () => {
     await expect.poll(async () => (await asked(page)).map((message) => message.ask)).toContain("hello");
     await event(frame, "Sprint planning").click();
     await expect(items(frame)).toHaveText([
+      "See details",
       "Directions in Google Maps",
       "Start a chat about this event",
       "Open the project",
       "See in Google Calendar",
     ]);
     await expect(menu(frame).locator(".menu-project")).toHaveText("Recipe app");
-    await items(frame).nth(1).click();
+    await items(frame).nth(2).click();
     await expect(menu(frame)).toBeHidden();
     const chat = (await asked(page)).find((message) => message.ask === "chat");
     expect(chat.eva).toBe("widget");
@@ -243,7 +244,7 @@ test.describe("the menu of an event", () => {
   test("an event with no project has no project entry", async ({ page }) => {
     const frame = await openInEva(page, "xlarge");
     await event(frame, "Dentist").click();
-    await expect(items(frame)).toHaveText(["Start a chat about this event", "See in Google Calendar"]);
+    await expect(items(frame)).toHaveText(["See details", "Start a chat about this event", "See in Google Calendar"]);
   });
 
   test("an ask that Eva did not approve has no entry", async ({ page }) => {
@@ -251,6 +252,7 @@ test.describe("the menu of an event", () => {
     await expect.poll(async () => (await asked(page)).length).toBeGreaterThan(0);
     await event(frame, "Sprint planning").click();
     await expect(items(frame)).toHaveText([
+      "See details",
       "Directions in Google Maps",
       "Start a chat about this event",
       "See in Google Calendar",
@@ -261,7 +263,7 @@ test.describe("the menu of an event", () => {
     const frame = await openInEva(page, "xlarge", { answer: false });
     await page.waitForTimeout(500);
     await event(frame, "Sprint planning").click();
-    await expect(items(frame)).toHaveText(["Directions in Google Maps", "See in Google Calendar"]);
+    await expect(items(frame)).toHaveText(["See details", "Directions in Google Maps", "See in Google Calendar"]);
   });
 
   test("a refused ask says so, and an ask that is not allowed leaves the menu", async ({ page }) => {
@@ -277,16 +279,70 @@ test.describe("the menu of an event", () => {
   test("each entry has its icon, a place opens its way there in Google Maps, and a call its link", async ({ page }) => {
     await open(page, "xlarge");
     await event(page, "Sprint planning").click();
-    await expect(items(page)).toHaveText(["Directions in Google Maps", "See in Google Calendar"]);
-    const maps = items(page).first();
+    await expect(items(page)).toHaveText(["See details", "Directions in Google Maps", "See in Google Calendar"]);
+    const maps = items(page).nth(1);
     await expect(maps).toHaveAttribute("href", "https://www.google.com/maps/dir/?api=1&destination=Room%20B");
     await expect(maps).toHaveAttribute("target", "_blank");
     await expect(maps).toHaveAttribute("rel", "noopener");
     for (const item of await items(page).all()) await expect(item.locator(".line-icon")).toHaveCount(1);
     await page.keyboard.press("Escape");
     await event(page, "One to one").click();
-    await expect(items(page)).toHaveText(["Join the video call", "See in Google Calendar"]);
-    await expect(items(page).first()).toHaveAttribute("href", "https://meet.google.com/abc-defg-hij");
+    await expect(items(page)).toHaveText(["See details", "Join the video call", "See in Google Calendar"]);
+    await expect(items(page).nth(1)).toHaveAttribute("href", "https://meet.google.com/abc-defg-hij");
+  });
+
+  test("See details opens a dialog with all of the event in full, as text to select, and Close or Escape closes it", async ({
+    page,
+  }) => {
+    const description = Array.from({ length: 12 }, (_, line) => `Line ${String(line + 1)} of the notes.`).join("\n");
+    await fakeEvaCalendar(page, {
+      calendars: [{ id: "home", name: "Home", color: "#0b8043", primary: true }],
+      events: [
+        {
+          id: "race",
+          calendarId: "home",
+          title: "A long race with a long title that the menu and the tooltip cut",
+          startAt: `${testToday}T10:00:00+00:00`,
+          endAt: `${testToday}T11:30:00+00:00`,
+          place: "Carrer de la Pau 1, 08001 Barcelona",
+          link: "https://calendar.google.com/calendar/event?eid=race",
+          description,
+        },
+      ],
+    });
+    await open(page, "xlarge");
+    const target = event(page, "A long race");
+    await target.click();
+    await expect(items(page).first()).toHaveText("See details");
+    await items(page).first().click();
+    await expect(menu(page)).toBeHidden();
+    const dialog = page.getByRole("dialog", {
+      name: "A long race with a long title that the menu and the tooltip cut",
+    });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator(".tooltip-calendar")).toHaveText("Home");
+    await expect(dialog.locator(".when-time")).toHaveText("10:00–11:30");
+    await expect(dialog.locator(".when-day")).toHaveText("Wed 11 Mar · 1 h 30 min");
+    await expect(dialog.locator(".tooltip-place")).toHaveText("Carrer de la Pau 1, 08001 Barcelona");
+    // The whole description shows, with no cut, and the person can select it to copy it.
+    const text = dialog.locator(".description-text");
+    await expect(text).toHaveText(description);
+    expect(await text.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
+    expect(await text.evaluate((node) => getComputedStyle(node).userSelect)).not.toBe("none");
+    // The dialog stays inside the frame, and scrolls when it must.
+    const shown = await box(dialog);
+    expect(shown.x).toBeGreaterThanOrEqual(0);
+    expect(shown.y).toBeGreaterThanOrEqual(0);
+    expect(shown.x + shown.width).toBeLessThanOrEqual(1280);
+    expect(shown.y + shown.height).toBeLessThanOrEqual(800);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(target).toBeFocused();
+    await target.click();
+    await items(page).first().click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
   });
 
   test("the keyboard opens the menu with Enter, moves with the arrows, and Escape gives the focus back", async ({
@@ -301,7 +357,7 @@ test.describe("the menu of an event", () => {
     await expect(items(frame).nth(1)).toBeFocused();
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
-    await expect(items(frame).nth(3)).toBeFocused();
+    await expect(items(frame).nth(4)).toBeFocused();
     await page.keyboard.press("Home");
     await expect(items(frame).nth(0)).toBeFocused();
     await page.keyboard.press("Escape");

@@ -51,8 +51,8 @@ test.describe("in the week view", () => {
     await open(page, "xlarge");
     await taskNode(page, "Pay the electricity bill").click();
     const items = page.locator(".menu").getByRole("menuitem");
-    await expect(items).toHaveText(["See in Google Tasks"]);
-    await expect(items.first()).toHaveAttribute("href", "https://tasks.google.com/");
+    await expect(items).toHaveText(["See details", "See in Google Tasks"]);
+    await expect(items.nth(1)).toHaveAttribute("href", "https://tasks.google.com/");
   });
 });
 
@@ -137,8 +137,8 @@ test.describe("inside Eva", () => {
     await expect(page.locator(".tooltip .when-time")).toHaveText("18:30–19:00");
     await block.click();
     const items = page.locator(".menu").getByRole("menuitem");
-    await expect(items).toHaveText(["See in Google Tasks"]);
-    await expect(items.first()).toHaveAttribute("href", "https://tasks.google.com/task/BCXV8h18mgalFWXi");
+    await expect(items).toHaveText(["See details", "See in Google Tasks"]);
+    await expect(items.nth(1)).toHaveAttribute("href", "https://tasks.google.com/task/BCXV8h18mgalFWXi");
   });
 
   test("with Tasks off, or when the tasks fail, the calendar shows alone and never the mock tasks", async ({
