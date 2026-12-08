@@ -493,8 +493,13 @@ button:focus-visible {
   border-left: 2px solid color-mix(in srgb, var(--muted, #5d6475) 55%, var(--line, #d9dce5));
 }
 
+/* Today's ground covers the name, the weather and the temperatures of its header, not its chart. */
 .day-head.is-today {
   background: var(--soft, #e6f0ff);
+}
+
+.day-head.is-today:has(.chart) {
+  background: linear-gradient(var(--soft, #e6f0ff), var(--soft, #e6f0ff)) top / 100% calc(100% - var(--chart)) no-repeat;
 }
 
 .day-head-name {
@@ -727,10 +732,6 @@ button:focus-visible {
   border-left: 1px solid var(--line, #d9dce5);
 }
 
-.all-day-cell.is-today {
-  background: color-mix(in srgb, var(--soft, #e6f0ff) 45%, transparent);
-}
-
 .grid-scroll {
   flex: 1;
   min-height: 0;
@@ -776,10 +777,6 @@ button:focus-visible {
     var(--line, #d9dce5) calc(var(--hour) - 1px),
     var(--line, #d9dce5) var(--hour)
   );
-}
-
-.day-column.is-today {
-  background-color: color-mix(in srgb, var(--soft, #e6f0ff) 45%, transparent);
 }
 
 /*
