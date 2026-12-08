@@ -112,6 +112,38 @@ test.describe("the event's hours in the chart", () => {
     await expect(page.locator(".chart-event")).toHaveCount(0);
   });
 
+  test("hover on an event draws the temperature and the rain over its hours in its colour", async ({ page }) => {
+    await open(page, "xlarge");
+    await event(page, "Sprint planning").hover();
+    const during = page.locator(".day-head").nth(1).locator(".chart-event-weather");
+    await expect(during).toHaveCount(1);
+    await expect(during).toHaveAttribute("x", "14");
+    await expect(during).toHaveAttribute("width", "1.5");
+    const stroke = await during
+      .locator(".chart-temperature")
+      .evaluate((node) => getComputedStyle(node).getPropertyValue("stroke"));
+    expect(stroke).toBe("rgb(63, 81, 181)");
+    await expect(during.locator(".chart-rain").first()).toBeAttached();
+    const fill = await during
+      .locator(".chart-rain")
+      .first()
+      .evaluate((node) => getComputedStyle(node).getPropertyValue("fill"));
+    expect(fill).toBe("rgb(63, 81, 181)");
+    // The readout of the corner takes the event's colour too, and loses it off the event.
+    const readout = page.locator(".readout");
+    await expect(readout).toHaveClass(/is-event/);
+    const readoutColour = await readout.evaluate((node) =>
+      getComputedStyle(node).getPropertyValue("--calendar-colour"),
+    );
+    expect(readoutColour).toBe("#3f51b5");
+    const columns = page.locator(".day-column");
+    const empty = await columns.nth(1).boundingBox();
+    await page.mouse.move(empty.x + empty.width / 2, empty.y + 5);
+    await expect(readout).not.toHaveClass(/is-event/);
+    await page.mouse.move(2, 400);
+    await expect(page.locator(".chart-event-weather")).toHaveCount(0);
+  });
+
   test("keyboard focus on an event draws the box too", async ({ page }) => {
     await open(page, "xlarge");
     await event(page, "Deep work").focus();

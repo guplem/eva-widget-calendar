@@ -943,7 +943,7 @@ function drawGrid(view, viewKind) {
 /**
  * Hover, or a touch, shows the forecast of that moment: a marker on every day's chart, strong on
  * the day under the pointer, and the day, the hour, the temperature and the chance of rain in the
- * corner.
+ * corner, in the event's colour when the pointer is on an event.
  */
 function watchHover(grid) {
   const markers = grid.charts.map((chart) => chart?.querySelector(".chart-marker") ?? null);
@@ -977,6 +977,13 @@ function watchHover(grid) {
       marker.setAttribute("x2", String(hours));
       marker.classList.toggle("is-current", other === index);
     });
+    // Over an event, the temperature and the rain take its calendar's colour: the weather during it.
+    const over = event.target.closest(".event, .all-day-event");
+    const during = over === null ? null : (eventOf.get(over) ?? null);
+    const colour = during === null ? null : (state.calendars.get(during.calendarId) ?? unknownCalendar).color;
+    grid.readout.classList.toggle("is-event", during !== null);
+    if (colour === null) grid.readout.style.removeProperty("--calendar-colour");
+    else grid.readout.style.setProperty("--calendar-colour", colour);
     grid.readout.replaceChildren(
       element("span", "readout-day", dayLabel(grid.days[index])),
       element("span", "readout-hour", clock(hours)),
@@ -1003,7 +1010,7 @@ const roundHours = (value) => Math.round(value * 1000) / 1000;
  * With null, removes the boxes.
  */
 function markCharts(event) {
-  for (const old of root.querySelectorAll(".chart-event")) old.remove();
+  for (const old of root.querySelectorAll(".chart-event, .chart-event-weather")) old.remove();
   if (event === null || shownCharts === null) return;
   const calendar = state.calendars.get(event.calendarId) ?? unknownCalendar;
   shownCharts.days.forEach((day, index) => {
@@ -1025,8 +1032,30 @@ function markCharts(event) {
       if (calendar.color !== null) rect.style.setProperty("--calendar-colour", calendar.color);
       // Under the temperature line, so the line stays in view.
       chart.insertBefore(rect, chart.querySelector(".chart-temperature, .chart-now, .chart-marker"));
+      chart.insertBefore(eventWeatherMark(chart, from, to, calendar), chart.querySelector(".chart-now, .chart-marker"));
     }
   });
+}
+
+/**
+ * The temperature line and the rain bars of a chart over the event's hours, in its calendar's
+ * colour: the weather during the event. A nested svg of those hours cuts them at its edges.
+ */
+function eventWeatherMark(chart, from, to, calendar) {
+  const width = roundHours(to - from);
+  const during = svg("svg", {
+    class: "chart-event-weather",
+    x: roundHours(from),
+    y: 0,
+    width,
+    height: 100,
+    viewBox: `${String(roundHours(from))} 0 ${String(width)} 100`,
+    preserveAspectRatio: "none",
+  });
+  if (calendar.color !== null) during.style.setProperty("--calendar-colour", calendar.color);
+  for (const part of chart.querySelectorAll(":scope > .chart-rain, :scope > .chart-temperature"))
+    during.append(part.cloneNode(false));
+  return during;
 }
 
 /** The boxes follow the event of the open menu, else the event of the details. */
