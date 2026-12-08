@@ -121,20 +121,28 @@ test("a height in the chart: the top is the warmest, and a value outside the sca
   assert.equal(heightOf(scale, -5), 100);
 });
 
-test("the twilight: night before dawn and after dusk, a soft change around sunrise and sunset, and a glow at each", () => {
+test("the twilight: night before dawn and after dusk, a smooth fade of two hours around sunrise and sunset", () => {
   const stops = twilight(7, 19);
   const at = (hour) => stops.find((stop) => stop.hour === hour);
   assert.equal(stops[0].hour, 0);
   assert.equal(stops.at(-1).hour, 24);
-  assert.deepEqual(at(0), { hour: 0, night: 1, glow: 0 });
-  assert.deepEqual(at(24), { hour: 24, night: 1, glow: 0 });
-  // The night fades in steps, so the change is not a hard edge.
-  const dawn = stops.filter((stop) => stop.hour > 5 && stop.hour < 8);
-  assert.ok(dawn.some((stop) => stop.night > 0 && stop.night < 1));
-  assert.equal(at(7).glow, 1);
-  assert.equal(at(19).glow, 1);
+  assert.deepEqual(at(0), { hour: 0, night: 1 });
+  assert.deepEqual(at(24), { hour: 24, night: 1 });
+  // The fade is centred on the sun: half night at sunrise and at sunset, full night an hour before
+  // sunrise and an hour after sunset, full day an hour after sunrise and an hour before sunset.
+  assert.equal(at(7).night, 0.5);
+  assert.equal(at(19).night, 0.5);
+  assert.equal(at(6).night, 1);
+  assert.equal(at(8).night, 0);
+  assert.equal(at(18).night, 0);
+  assert.equal(at(20).night, 1);
+  // It eases in and out, in many steps, so the change has no hard edge and no straight ramp.
+  const dawn = stops.filter((stop) => stop.hour > 6 && stop.hour < 8);
+  assert.ok(dawn.length >= 5);
+  assert.ok(dawn.every((stop) => stop.night > 0 && stop.night < 1));
+  assert.ok(at(6.333).night > 1 - 1 / 6);
   assert.ok(stops.every((stop, index) => index === 0 || stop.hour >= stops[index - 1].hour));
-  // At midday there is no night and no glow.
+  // At midday there is no night.
   assert.ok(stops.filter((stop) => stop.hour > 9 && stop.hour < 17).every((stop) => stop.night === 0));
   // A dawn near midnight is cut at the edge of the day, with the share of night of that moment.
   const early = twilight(0.5, 23.5);

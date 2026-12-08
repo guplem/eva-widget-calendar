@@ -755,29 +755,21 @@ function dayChart(day, next, scale, now) {
   });
   const stops = twilight(day.sunrise, day.sunset);
   if (stops.length > 0) {
-    // The night fades through dawn and dusk, and a warm glow shows at sunrise and sunset.
+    // The night fades smoothly through dawn and dusk.
     chartCount += 1;
-    const fade = (name) =>
-      svg("linearGradient", {
-        class: `chart-${name}-fade`,
-        id: `${name}-${String(chartCount)}`,
-        gradientUnits: "userSpaceOnUse",
-        x1: 0,
-        x2: 24,
-      });
-    const night = fade("night");
-    const glow = fade("glow");
-    for (const stop of stops) {
-      const offset = String(stop.hour / 24);
-      night.append(svg("stop", { offset, "stop-opacity": stop.night }));
-      glow.append(svg("stop", { offset, "stop-opacity": stop.glow }));
-    }
+    const night = svg("linearGradient", {
+      class: "chart-night-fade",
+      id: `night-${String(chartCount)}`,
+      gradientUnits: "userSpaceOnUse",
+      x1: 0,
+      x2: 24,
+    });
+    for (const stop of stops) night.append(svg("stop", { offset: String(stop.hour / 24), "stop-opacity": stop.night }));
     const defs = svg("defs");
-    defs.append(night, glow);
+    defs.append(night);
     chart.append(
       defs,
       svg("rect", { class: "chart-night", x: 0, y: 0, width: 24, height: 100, fill: `url(#${night.id})` }),
-      svg("rect", { class: "chart-glow", x: 0, y: 0, width: 24, height: 100, fill: `url(#${glow.id})` }),
     );
   }
   for (const line of scale.lines) {
