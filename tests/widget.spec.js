@@ -114,6 +114,13 @@ test.describe("the week view", () => {
     expect(await shade("is-heavy")).toBeGreaterThan(await shade("is-light"));
   });
 
+  test("in dark mode the clouds are a lighter veil, so they do not wash the chart out", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await open(page, "xlarge");
+    const clouds = page.locator(".day-head .chart .chart-clouds").first();
+    await expect.poll(() => clouds.evaluate((node) => getComputedStyle(node).opacity)).toBe("0.3");
+  });
+
   test("each label of the scale sits on its reference line", async ({ page }) => {
     await open(page, "xlarge");
     const labels = await page.locator(".scale-label").evaluateAll((nodes) =>
