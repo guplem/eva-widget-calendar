@@ -1113,6 +1113,11 @@ button:focus-visible {
   gap: 2px;
 }
 
+.weather-where {
+  color: color-mix(in srgb, currentColor 75%, transparent);
+  font-size: 11px;
+}
+
 .weather-rain .line-icon {
   width: 11px;
   height: 11px;

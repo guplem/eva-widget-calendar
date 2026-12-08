@@ -1069,8 +1069,8 @@ function detailRow(className, mark, ...content) {
 }
 
 /**
- * The forecast during an event, as one line of its details: the sky, the low and the high, and the
- * chance of rain, or null with no forecast.
+ * The forecast during an event, as one line of its details: the sky, the low and the high, the
+ * chance of rain and where the forecast is, or null with no forecast.
  */
 function eventWeather(event) {
   if (state.weather !== "ready") return null;
@@ -1095,6 +1095,8 @@ function eventWeather(event) {
     rain.append(lineIcon("rain"), `${String(during.rain)}%`);
     parts.push(rain);
   }
+  // The widget has one forecast, at the person's location: never at the event's place.
+  parts.push(element("span", "weather-where", "At your location"));
   return detailRow("tooltip-weather", mark, ...parts);
 }
 

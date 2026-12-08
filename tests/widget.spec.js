@@ -476,6 +476,8 @@ test.describe("the details of an event", () => {
     await expect(tooltip(page).locator(".weather-sky")).toHaveText("Light rain");
     await expect(tooltip(page).locator(".weather-degrees")).toHaveText(/^\d+°–\d+°$/);
     await expect(tooltip(page).locator(".weather-rain")).toHaveText("60%");
+    // The forecast is the one of the person's location, never of the event's place.
+    await expect(tooltip(page).locator(".weather-where")).toHaveText("At your location");
     for (const line of ["when", "place", "weather"])
       await expect(tooltip(page).locator(`.tooltip-${line} > .line-icon, .tooltip-${line} > .icon`)).toHaveCount(1);
     // The readout of the chart shows too.
