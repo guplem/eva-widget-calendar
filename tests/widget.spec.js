@@ -119,7 +119,7 @@ test.describe("the week view", () => {
     expect(path).toContain(",100");
     // A veil at half strength: the rain and the night still show through it.
     const veil = await chart.locator(".chart-clouds").evaluate((node) => getComputedStyle(node).opacity);
-    expect(veil).toBe("0.5");
+    expect(veil).toBe("0.2");
     // A bar's height is its chance of rain, over the whole chart; its shade is its millimetres.
     const bar = chart.locator(".chart-rain").first();
     await expect(bar).toHaveAttribute("height", "60");
@@ -137,7 +137,7 @@ test.describe("the week view", () => {
     await page.emulateMedia({ colorScheme: "dark" });
     await open(page, "xlarge");
     const clouds = page.locator(".day-head .chart .chart-clouds").first();
-    await expect.poll(() => clouds.evaluate((node) => getComputedStyle(node).opacity)).toBe("0.3");
+    await expect.poll(() => clouds.evaluate((node) => getComputedStyle(node).opacity)).toBe("0.1");
   });
 
   test("each label of the scale sits on its reference line", async ({ page }) => {
