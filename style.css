@@ -554,7 +554,7 @@ button:focus-visible {
 /* The clouds hang from the top, over the rain: the rain shows through them. */
 .chart-clouds {
   fill: var(--muted, #5d6475);
-  opacity: 0.38;
+  opacity: 0.5;
 }
 
 .chart-temperature {
