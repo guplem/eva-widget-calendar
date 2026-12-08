@@ -27,7 +27,7 @@
       "type": "eva-location",
       "label": "Location",
       "description": "Your last location, from your phone.",
-      "why": "The widget shows the forecast of each day next to your events. It sends your location to Open-Meteo, rounded to about one kilometre.",
+      "why": "The widget shows the forecast of each day next to your events, and the forecast during each event. It sends your location to Open-Meteo, rounded to about one kilometre.",
       "required": false
     },
     {
@@ -57,6 +57,10 @@
     {
       "url": "https://air-quality-api.open-meteo.com",
       "why": "The widget gets the air quality of today from Open-Meteo. It sends your location, rounded to about one kilometre."
+    },
+    {
+      "url": "https://geocoding-api.open-meteo.com",
+      "why": "The widget shows the forecast at the town of an event's place. It sends only the name of that town, such as Lyon, to find where it is, then asks api.open-meteo.com for the forecast there, rounded to about one kilometre."
     }
   ],
   "asks": [

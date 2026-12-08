@@ -302,7 +302,7 @@ test("runs under Eva's Content Security Policy, with no inline script or style",
           ...response.headers(),
           "content-security-policy":
             "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; " +
-            "connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com; img-src 'self' data: blob:",
+            "connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://geocoding-api.open-meteo.com; img-src 'self' data: blob:",
         },
       });
     },

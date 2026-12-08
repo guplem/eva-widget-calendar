@@ -9,11 +9,14 @@ import {
   chartScale,
   degrees,
   forecastUrl,
+  geocodeUrl,
   heightOf,
   hourOf,
   pointOf,
   readForecast,
+  readPlace,
   sky,
+  townNames,
   twilight,
   weatherAt,
   weatherBetween,
@@ -35,6 +38,42 @@ test("the location leaves the device with two decimals only", () => {
   const air = new URL(airQualityUrl(point));
   assert.equal(air.origin, "https://air-quality-api.open-meteo.com");
   assert.equal(air.searchParams.get("latitude"), "48.86");
+});
+
+test("an event's place gives the names of its town, never its street or its venue", () => {
+  assert.deepEqual(townNames("WODS, Carrer Sauri, 39, 08901 L'Hospitalet de Llobregat, Barcelona, Spain"), [
+    "L'Hospitalet de Llobregat",
+    "Barcelona",
+  ]);
+  assert.deepEqual(townNames("Sports hall, 10 Rue de la République, 69002 Lyon, France"), ["Lyon"]);
+  assert.deepEqual(townNames("1600 Amphitheatre Parkway, Mountain View, CA 94043, USA"), ["Mountain View"]);
+  assert.deepEqual(townNames("Nice, France"), ["Nice"]);
+  // A place with no comma is no address: a room or a nickname.
+  assert.deepEqual(townNames("Room B"), []);
+  assert.deepEqual(townNames("https://meet.google.com/abc-defg-hij"), []);
+  assert.deepEqual(townNames(null), []);
+});
+
+test("the search of a town sends its name only, and its answer gives a point and a name", () => {
+  const search = new URL(geocodeUrl("L'Hospitalet de Llobregat"));
+  assert.equal(search.origin, "https://geocoding-api.open-meteo.com");
+  assert.equal(search.pathname, "/v1/search");
+  assert.equal(search.searchParams.get("name"), "L'Hospitalet de Llobregat");
+  assert.equal(search.searchParams.get("count"), "1");
+  assert.deepEqual(readPlace({ results: [{ name: "Lyon", latitude: 45.75, longitude: 4.85, country: "France" }] }), {
+    name: "Lyon",
+    latitude: 45.75,
+    longitude: 4.85,
+  });
+  assert.equal(readPlace({ generationtime_ms: 0.4 }), null);
+  assert.equal(readPlace({ results: [{ name: "Lyon", latitude: 95, longitude: 4 }] }), null);
+});
+
+test("the forecast of an event's place comes in the device's time zone, with no weather of now", () => {
+  const forecast = new URL(forecastUrl(point, "celsius", "Europe/Madrid"));
+  assert.equal(forecast.searchParams.get("timezone"), "Europe/Madrid");
+  assert.equal(forecast.searchParams.has("current"), false);
+  assert.equal(new URL(forecastUrl(point)).searchParams.get("timezone"), "auto");
 });
 
 test("a location must hold numbers in range", () => {
