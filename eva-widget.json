@@ -51,6 +51,42 @@
       "default": "monday"
     },
     {
+      "id": "showTemperature",
+      "type": "boolean",
+      "label": "Chart: temperature",
+      "description": "Show the temperature line, with its dotted lines of round temperatures on the chart of each day.",
+      "why": "The widget draws this layer on the chart at the top of each day. Turn it off to keep the chart simpler.",
+      "required": false,
+      "default": true
+    },
+    {
+      "id": "showClouds",
+      "type": "boolean",
+      "label": "Chart: clouds",
+      "description": "Show the cloud cover, as a grey curtain that hangs from the top on the chart of each day.",
+      "why": "The widget draws this layer on the chart at the top of each day. Turn it off to keep the chart simpler.",
+      "required": false,
+      "default": true
+    },
+    {
+      "id": "showRain",
+      "type": "boolean",
+      "label": "Chart: rain",
+      "description": "Show the chance of rain, as bars on the chart of each day.",
+      "why": "The widget draws this layer on the chart at the top of each day. Turn it off to keep the chart simpler.",
+      "required": false,
+      "default": true
+    },
+    {
+      "id": "showDaylight",
+      "type": "boolean",
+      "label": "Chart: day and night",
+      "description": "Show the shade of the night, which fades through dawn and dusk on the chart of each day.",
+      "why": "The widget draws this layer on the chart at the top of each day. Turn it off to keep the chart simpler.",
+      "required": false,
+      "default": true
+    },
+    {
       "id": "hideTitles",
       "type": "text",
       "label": "Hide events by title",

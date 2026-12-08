@@ -287,6 +287,20 @@ export function weatherOfDays(forecast, first, last) {
 }
 
 /**
+ * The layers of the chart in each day's head, from the boolean inputs of config.json:
+ * `{ temperature, clouds, rain, daylight }`. A layer shows unless its input is `false`.
+ */
+export function chartLayers(config) {
+  const off = (key) => config?.[key] === false;
+  return {
+    temperature: !off("showTemperature"),
+    clouds: !off("showClouds"),
+    rain: !off("showRain"),
+    daylight: !off("showDaylight"),
+  };
+}
+
+/**
  * One temperature scale for every shown day, so a height means the same temperature in each chart.
  * The reference lines are the round temperatures inside it: each 10° in Celsius, each 20° in
  * Fahrenheit. Returns `{ low, high, lines }`, or null with no temperature.
