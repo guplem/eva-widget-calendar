@@ -119,7 +119,8 @@ button:focus-visible {
 .agenda-event,
 .small-next,
 .legend-key,
-.menu-item {
+.menu-item,
+.details-close {
   margin: 0;
   border: 0;
   color: inherit;
@@ -1333,6 +1334,132 @@ button:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .menu {
+    animation: none;
+  }
+}
+
+/* --- The details of an event, in full: a dialog over the widget ----------------------------------- */
+
+.details {
+  width: min(420px, calc(100vw - 16px));
+  max-width: none;
+  max-height: calc(100vh - 16px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line, #d9dce5);
+  border-radius: 12px;
+  background: var(--panel, #ffffff);
+  color: var(--ink, #1f2430);
+  box-shadow: 0 10px 32px color-mix(in srgb, #000000 28%, transparent);
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.4;
+  user-select: text;
+}
+
+.details[open] {
+  display: flex;
+  flex-direction: column;
+  animation: tooltip-in var(--dur-fast, 150ms) var(--ease-out, ease-out);
+}
+
+.details::backdrop {
+  background: color-mix(in srgb, #000000 35%, transparent);
+}
+
+.details-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 8px 4px 14px;
+  background: var(--panel, #ffffff);
+}
+
+.details-title {
+  flex: 1;
+  margin: 2px 0 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.details-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted, #5d6475);
+}
+
+.details-close:hover,
+.details-close:focus-visible {
+  background: var(--soft, #e6f0ff);
+  color: var(--soft-ink, #1e3a8a);
+}
+
+.details-close .line-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.details-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 14px 14px;
+}
+
+.details .tooltip-calendar {
+  margin: 0 0 2px;
+  font-size: 12px;
+}
+
+.details .tooltip-calendar,
+.details .detail-row {
+  color: var(--muted, #5d6475);
+}
+
+.details .detail-row {
+  padding-top: 6px;
+  border-top-color: var(--line, #d9dce5);
+}
+
+.details .when-time,
+.details .weather-degrees,
+.details .description-text {
+  color: var(--ink, #1f2430);
+}
+
+.details .when-time {
+  font-size: 13px;
+}
+
+.details .when-day {
+  font-size: 12px;
+}
+
+/* The whole description, with no cut. */
+.details .description-text {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+
+.details-link {
+  color: var(--accent, #3b82f6);
+  font-weight: 600;
+}
+
+.details-link:hover {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .details[open] {
     animation: none;
   }
 }

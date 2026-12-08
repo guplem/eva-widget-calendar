@@ -732,7 +732,8 @@ export function visibleEvents(events, hidden, hideTitle = null) {
  * Google Calendar needs a link.
  */
 export function menuEntries(event, asks) {
-  const entries = [];
+  // The details need no Eva: they show the whole event in a dialog, as text to read and to copy.
+  const entries = [{ kind: "details", label: "See details" }];
   const maps = mapsLink(event.place);
   if (maps !== null) entries.push({ kind: "maps", label: "Directions in Google Maps", href: maps });
   const call = callLink(event);

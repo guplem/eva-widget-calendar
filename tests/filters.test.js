@@ -133,25 +133,32 @@ test("the menu of an event offers the way there, the call, what Eva approved, an
   const full = read();
   const plain = read({ project: null, place: null });
   const bare = read({ project: null, link: null, place: null });
-  assert.deepEqual(kinds(full, ["chat", "open"]), ["maps", "chat", "project", "google"]);
-  assert.deepEqual(kinds(plain, ["chat", "open"]), ["chat", "google"]);
-  assert.deepEqual(kinds(full, ["open"]), ["maps", "project", "google"]);
-  assert.deepEqual(kinds(full, ["chat"]), ["maps", "chat", "google"]);
-  // Outside Eva, or with no answer to hello.
-  assert.deepEqual(kinds(full, []), ["maps", "google"]);
-  assert.deepEqual(kinds(bare, []), []);
+  assert.deepEqual(kinds(full, ["chat", "open"]), ["details", "maps", "chat", "project", "google"]);
+  assert.deepEqual(kinds(plain, ["chat", "open"]), ["details", "chat", "google"]);
+  assert.deepEqual(kinds(full, ["open"]), ["details", "maps", "project", "google"]);
+  assert.deepEqual(kinds(full, ["chat"]), ["details", "maps", "chat", "google"]);
+  // Outside Eva, or with no answer to hello. The details need no Eva, so they always show.
+  assert.deepEqual(kinds(full, []), ["details", "maps", "google"]);
+  assert.deepEqual(kinds(bare, []), ["details"]);
   assert.deepEqual(
     menuEntries(full, new Set(["chat", "open"])).map((entry) => entry.label),
-    ["Directions in Google Maps", "Start a chat about this event", "Open the project", "See in Google Calendar"],
+    [
+      "See details",
+      "Directions in Google Maps",
+      "Start a chat about this event",
+      "Open the project",
+      "See in Google Calendar",
+    ],
   );
   // A video call in the place or in the description: a link to join it, and no way there.
   const call = read({ place: "https://meet.google.com/abc-defg-hij", project: null });
-  assert.deepEqual(kinds(call, []), ["call", "google"]);
-  assert.equal(menuEntries(call, new Set())[0].href, "https://meet.google.com/abc-defg-hij");
+  assert.deepEqual(kinds(call, []), ["details", "call", "google"]);
+  assert.equal(menuEntries(call, new Set())[1].href, "https://meet.google.com/abc-defg-hij");
   const zoom = read({ description: "Join: https://us02web.zoom.us/j/123?pwd=x).", project: null });
   assert.deepEqual(
     menuEntries(zoom, new Set()).map((entry) => [entry.kind, entry.href ?? null]),
     [
+      ["details", null],
       ["maps", "https://www.google.com/maps/dir/?api=1&destination=Room%20B"],
       ["call", "https://us02web.zoom.us/j/123?pwd=x"],
       ["google", "https://calendar.google.com/calendar/event?eid=e1"],
