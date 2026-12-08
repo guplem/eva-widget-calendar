@@ -1,5 +1,9 @@
 {
   "unit": "celsius",
   "hideTitles": "",
-  "firstDayOfWeek": "monday"
+  "firstDayOfWeek": "monday",
+  "showTemperature": true,
+  "showClouds": true,
+  "showRain": true,
+  "showDaylight": true
 }

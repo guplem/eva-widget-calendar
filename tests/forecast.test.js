@@ -6,6 +6,7 @@ process.env.TZ = "UTC";
 import {
   airQualityOf,
   airQualityUrl,
+  chartLayers,
   chartScale,
   cloudCurtain,
   degrees,
@@ -285,4 +286,23 @@ test("the weather of all-day events: the low, the high and the most rain of thei
   assert.deepEqual(weatherOfDays(forecast, "2026-03-11", "2026-03-11"), { low: 0, high: 23, rain: 70, code: 3 });
   assert.deepEqual(weatherOfDays(forecast, "2026-03-11", "2026-03-14"), { low: 0, high: 53, rain: 70, code: 3 });
   assert.equal(weatherOfDays(forecast, "2026-03-20", "2026-03-21"), null);
+});
+
+test("chartLayers shows each layer of the chart unless config.json turns it off", () => {
+  const all = { temperature: true, clouds: true, rain: true, daylight: true };
+  assert.deepEqual(chartLayers({}), all);
+  assert.deepEqual(chartLayers(null), all);
+  assert.deepEqual(chartLayers({ showTemperature: true, showRain: "no" }), all);
+  assert.deepEqual(chartLayers({ showTemperature: false, showDaylight: false }), {
+    temperature: false,
+    clouds: true,
+    rain: true,
+    daylight: false,
+  });
+  assert.deepEqual(chartLayers({ showClouds: false, showRain: false }), {
+    temperature: true,
+    clouds: false,
+    rain: false,
+    daylight: true,
+  });
 });

@@ -45,6 +45,7 @@ import {
 import {
   airQualityOf,
   airQualityUrl,
+  chartLayers,
   chartScale,
   cloudCurtain,
   degrees,
@@ -88,6 +89,8 @@ const state = {
   unit: "celsius",
   /** The firstDayOfWeek input: the day that starts a week, where the grid draws a stronger line. */
   firstDayOfWeek: "monday",
+  /** The layers of the chart in each day's head that the inputs show: see chartLayers. */
+  layers: chartLayers({}),
   /** loading, ready, off (Eva answers null) or error. */
   calendar: "loading",
   calendars: new Map(),
@@ -758,7 +761,7 @@ function dayChart(day, next, scale, now) {
     preserveAspectRatio: "none",
     "aria-hidden": "true",
   });
-  const stops = twilight(day.sunrise, day.sunset);
+  const stops = state.layers.daylight ? twilight(day.sunrise, day.sunset) : [];
   if (stops.length > 0) {
     // The night fades smoothly through dawn and dusk. The day is the same fade turned over: a dark
     // theme lights the day instead of shading the night (style.css shows one of the two).
@@ -786,7 +789,7 @@ function dayChart(day, next, scale, now) {
       svg("rect", { class: "chart-day", x: 0, y: 0, width: 24, height: 100, fill: `url(#${light.id})` }),
     );
   }
-  for (const line of scale.lines) {
+  for (const line of state.layers.temperature ? scale.lines : []) {
     const y = heightOf(scale, line);
     chart.append(svg("line", { class: "chart-line", x1: 0, x2: 24, y1: y, y2: y }));
   }
@@ -803,7 +806,9 @@ function dayChart(day, next, scale, now) {
  */
 function weatherMarks(day, next, scale) {
   const marks = [];
+  const { rain, clouds: withClouds, temperature } = state.layers;
   day.hours.forEach((hour, index) => {
+    if (!rain) return;
     if (typeof hour.rain !== "number" || hour.rain <= 0) return;
     const height = Math.min(100, hour.rain);
     marks.push(
@@ -816,8 +821,9 @@ function weatherMarks(day, next, scale) {
       }),
     );
   });
-  const clouds = cloudCurtain(day.hours, next?.hours[0] ?? null);
+  const clouds = withClouds ? cloudCurtain(day.hours, next?.hours[0] ?? null) : null;
   if (clouds !== null) marks.push(svg("path", { class: "chart-clouds", d: clouds }));
+  if (!temperature) return marks;
   const points = [];
   day.hours.forEach((hour, index) => {
     if (typeof hour.temperature === "number")
@@ -916,6 +922,9 @@ function drawGrid(view, viewKind) {
   const range = hourRange(dayParts.flat(), viewKind === "week" ? { from: 7, to: 21 } : { from: 8, to: 20 });
   const hours = range.to - range.from;
 
+  // With every layer of the chart off, each day keeps the line of its forecast, with no chart.
+  const withChart = scale !== null && Object.values(state.layers).some(Boolean);
+
   const grid = element("div", `grid grid-${viewKind}`);
   grid.style.setProperty("--days", String(days.length));
   if (scale !== null) grid.classList.add("has-weather");
@@ -923,9 +932,9 @@ function drawGrid(view, viewKind) {
   const head = element("div", "grid-head");
   const corner = element("div", "corner");
   const readout = element("div", "readout");
-  if (scale !== null) {
+  if (withChart) {
     const labels = element("div", "scale");
-    for (const line of scale.lines) {
+    for (const line of state.layers.temperature ? scale.lines : []) {
       const label = element("span", "scale-label", degrees(line));
       label.style.setProperty("top", `${String(heightOf(scale, line))}%`);
       labels.append(label);
@@ -943,14 +952,15 @@ function drawGrid(view, viewKind) {
     const name = element("span", "day-head-name", dayLabel(day));
     cell.append(name);
     const forecast = forecasts[index];
-    if (forecast !== null && scale !== null) {
+    if (forecast !== null && scale !== null) cell.append(weatherLine(day));
+    if (forecast !== null && withChart) {
       charts[index] = dayChart(
         forecast,
         forecasts[index + 1] ?? weatherDay(addDays(day, 1)),
         scale,
         day === state.today ? nowHours : null,
       );
-      cell.append(weatherLine(day), charts[index]);
+      cell.append(charts[index]);
     }
     head.append(cell);
     return cell;
@@ -1064,8 +1074,7 @@ function drawGrid(view, viewKind) {
     scroll.scrollTop = Math.max(0, (nowHours - range.from) * hourPx - scroll.clientHeight / 3);
   }
 
-  if (scale !== null)
-    watchHover({ grid, heads, charts, body, columns, hoverLine, readout, days, forecasts, range, hourPx });
+  if (withChart) watchHover({ grid, heads, charts, body, columns, hoverLine, readout, days, forecasts, range, hourPx });
 }
 
 /**
@@ -1117,9 +1126,12 @@ function watchHover(grid) {
     grid.readout.replaceChildren(
       element("span", "readout-day", dayLabel(grid.days[index])),
       element("span", "readout-hour", clock(hours)),
-      element("span", "readout-temperature", degrees(weather.temperature)),
-      element("span", "readout-rain", typeof weather.rain === "number" ? `${String(weather.rain)}%` : "–"),
-      readoutClouds(weather.clouds),
+      // Only the values of the layers that the chart shows.
+      ...(state.layers.temperature ? [element("span", "readout-temperature", degrees(weather.temperature))] : []),
+      ...(state.layers.rain
+        ? [element("span", "readout-rain", typeof weather.rain === "number" ? `${String(weather.rain)}%` : "–")]
+        : []),
+      ...(state.layers.clouds ? [readoutClouds(weather.clouds)] : []),
     );
     grid.grid.classList.add("is-hovering");
   };
@@ -1762,6 +1774,7 @@ async function start() {
   if (config.unit === "fahrenheit") state.unit = "fahrenheit";
   if (typeof config.firstDayOfWeek === "string") state.firstDayOfWeek = config.firstDayOfWeek;
   state.hideTitle = titleFilter(config.hideTitles);
+  state.layers = chartLayers(config);
   await Promise.all([loadCalendar(), loadWeather(), hello()]);
   watchEvents();
   draw();

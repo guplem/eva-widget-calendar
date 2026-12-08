@@ -660,3 +660,53 @@ test.describe("the line between weeks", () => {
     await expect(page.locator(".day-head.is-week-start")).toHaveCount(0);
   });
 });
+
+test.describe("the layers of the chart", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  const configWith = (page, values) =>
+    page.route("**/config.json", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(values) }),
+    );
+  // Thursday at about 15:00, where the made-up forecast rains under full clouds.
+  const hoverThursday = async (page) => {
+    const column = await box(page.locator(".day-column").nth(1));
+    const hourPx = parseFloat(await page.locator(".grid").evaluate((node) => node.style.getPropertyValue("--hour")));
+    const startY = (await box(event(page, "Sprint planning"))).y;
+    await page.mouse.move(column.x + column.width / 2, startY + hourPx + 1);
+    await expect(page.locator(".grid")).toHaveClass(/is-hovering/);
+  };
+
+  test("each layer of config.json turns off on its own", async ({ page }) => {
+    await configWith(page, { showTemperature: false, showDaylight: false });
+    await open(page, "xlarge");
+    const chart = page.locator(".day-head .chart").nth(1);
+    await expect(chart.locator(".chart-clouds")).toHaveCount(1);
+    expect(await chart.locator(".chart-rain").count()).toBeGreaterThan(0);
+    await expect(chart.locator(".chart-temperature, .chart-line, .chart-night, .chart-day")).toHaveCount(0);
+    await expect(page.locator(".scale-label")).toHaveCount(0);
+    await hoverThursday(page);
+    await expect(page.locator(".readout-temperature")).toHaveCount(0);
+    await expect(page.locator(".readout-rain")).toHaveText("60%");
+    await expect(page.locator(".readout-clouds")).toHaveText("100%");
+  });
+
+  test("the clouds and the rain turn off, and the temperature and the night stay", async ({ page }) => {
+    await configWith(page, { showClouds: false, showRain: false });
+    await open(page, "xlarge");
+    const chart = page.locator(".day-head .chart").nth(1);
+    await expect(chart.locator(".chart-clouds, .chart-rain")).toHaveCount(0);
+    await expect(chart.locator(".chart-temperature")).toHaveCount(1);
+    await expect(chart.locator(".chart-night")).toHaveCount(1);
+    await hoverThursday(page);
+    await expect(page.locator(".readout-temperature")).toHaveText(/^\d+°$/);
+    await expect(page.locator(".readout-rain, .readout-clouds")).toHaveCount(0);
+  });
+
+  test("with every layer off, no chart shows, and each day keeps its forecast", async ({ page }) => {
+    await configWith(page, { showTemperature: false, showClouds: false, showRain: false, showDaylight: false });
+    await open(page, "xlarge");
+    await expect(page.locator(".chart")).toHaveCount(0);
+    await expect(page.locator(".day-head .day-weather").first()).toHaveText("16°/7°");
+  });
+});
