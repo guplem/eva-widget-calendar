@@ -4,7 +4,9 @@ import { expect, test } from "@playwright/test";
 import { fakeEvaLocation, fakeWeather, open } from "./helpers.js";
 
 const forecastLatitudes = (requests) =>
-  requests.filter((url) => url.hostname === "api.open-meteo.com").map((url) => url.searchParams.get("latitude"));
+  requests
+    .filter((url) => url.hostname === "api.open-meteo.com" && url.searchParams.has("current"))
+    .map((url) => url.searchParams.get("latitude"));
 
 test.describe("outside Eva, when the visitor allows the location", () => {
   test.use({ geolocation: { latitude: 51.5007, longitude: -0.1246 }, permissions: ["geolocation"] });

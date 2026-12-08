@@ -8,6 +8,7 @@ import { addDays, dayOf, hoursOf } from "./calendar.js";
 
 export const forecastHost = "https://api.open-meteo.com";
 export const airQualityHost = "https://air-quality-api.open-meteo.com";
+export const geocodingHost = "https://geocoding-api.open-meteo.com";
 
 /** The sky of each WMO weather code, which Open-Meteo gives as `weather_code`, with its icon. */
 const skies = new Map([
@@ -61,18 +62,58 @@ function place(point) {
   return { latitude: point.latitude.toFixed(2), longitude: point.longitude.toFixed(2) };
 }
 
-/** The address of the forecast of the next 7 days, today first. */
-export function forecastUrl(point, unit = "celsius") {
+/**
+ * The address of the forecast of the next 7 days, today first. With no time zone, the forecast of
+ * the person's location, in its own time zone and with the weather of now. With a time zone, the
+ * forecast at an event's place, in the time zone of the device, so its hours match the events.
+ */
+export function forecastUrl(point, unit = "celsius", timeZone = null) {
   const query = new URLSearchParams({
     ...place(point),
-    current: "temperature_2m,weather_code,is_day",
+    ...(timeZone === null ? { current: "temperature_2m,weather_code,is_day" } : {}),
     hourly: "temperature_2m,precipitation_probability,weather_code",
     daily: "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max",
-    timezone: "auto",
+    timezone: timeZone ?? "auto",
     forecast_days: "7",
     temperature_unit: unit === "fahrenheit" ? "fahrenheit" : "celsius",
   });
   return `${forecastHost}/v1/forecast?${query.toString()}`;
+}
+
+/** A postal code before a town's name, as in "08901 L'Hospitalet de Llobregat". */
+const postalTown = /^\d{4,6}\s+(\D{3,})$/u;
+
+/**
+ * The names of the town of an event's place, the likeliest first, at most two. The place is free
+ * text: a town comes after a postal code, as in a Google Maps address, or alone between commas, and
+ * the parts near the end come first. The first part of a longer address is its venue and the last
+ * its country, and a part with a number is a street: none of them is a town. A place with no comma, such as "Room B", is no address.
+ */
+export function townNames(place) {
+  if (typeof place !== "string" || /^\w+:\/\//u.test(place.trim())) return [];
+  const parts = place
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part !== "");
+  if (parts.length < 2) return [];
+  const middle = parts.slice(parts.length > 2 ? 1 : 0, -1).reverse();
+  const afterCodes = middle.map((part) => postalTown.exec(part)?.[1].trim()).filter((name) => name !== undefined);
+  const alone = middle.filter((part) => part.length >= 3 && !/\d/u.test(part));
+  return [...new Set([...afterCodes, ...alone])].slice(0, 2);
+}
+
+/** The address of the search of a town by its name: only the name leaves the device. */
+export function geocodeUrl(name) {
+  const query = new URLSearchParams({ name, count: "1", format: "json" });
+  return `${geocodingHost}/v1/search?${query.toString()}`;
+}
+
+/** The town of a search's answer: `{ name, latitude, longitude }`, or null when it found none. */
+export function readPlace(body) {
+  const found = Array.isArray(body?.results) ? body.results[0] : null;
+  const point = pointOf(found);
+  if (point === null || typeof found.name !== "string") return null;
+  return { name: found.name, latitude: point.latitude, longitude: point.longitude };
 }
 
 /** The address of the air quality now, as the European index. */

@@ -6,12 +6,13 @@ This repository is a widget for Eva's home page: a small web page that Eva shows
 
 - **This repository is public, and holds no data of a person.** It holds only mock data for the tests and the demo. Never write a name of a private person, a real data value, a token or a home path.
 - **Plain, standard web code.** HTML, JavaScript and CSS, with no framework and no build step. A browser loads the files as they are.
-- **The widget talks to its host only through `fetch` to relative paths** of the contract: `config.json`, `eva/google-calendar/`, `eva/google-tasks/`, `eva/location.json`, `eva/state.json` and `eva/theme.css`, **and through the asks of its manifest** (`hello`, `chat` and `open`, by `postMessage` to its parent, each `chat` or `open` right after a tap). Its other addresses are the hosts of its manifest: `https://api.open-meteo.com` and `https://air-quality-api.open-meteo.com`.
+- **The widget talks to its host only through `fetch` to relative paths** of the contract: `config.json`, `eva/google-calendar/`, `eva/google-tasks/`, `eva/location.json`, `eva/state.json` and `eva/theme.css`, **and through the asks of its manifest** (`hello`, `chat` and `open`, by `postMessage` to its parent, each `chat` or `open` right after a tap). Its other addresses are the hosts of its manifest: `https://api.open-meteo.com`, `https://air-quality-api.open-meteo.com` and `https://geocoding-api.open-meteo.com`.
 - **The widget's own state is `{ "hiddenCalendars": [...] }` in `eva/state.json`.** A save keeps the keys that the widget does not know. Outside Eva the state stays in memory.
 - **The widget works outside Eva,** on GitHub Pages and with `npm start`. A calendar or tasks path that answers 404 falls back to its mock file in `example/google-calendar/` or `example/google-tasks/`. Inside Eva the path always answers, so a mock event or task never shows there.
 - **The calendar and the tasks are read only.** A write to Google Calendar or Google Tasks is a new permission: add it only with the owner.
 - **The calendar never waits for the weather.** With no location, or with no forecast, the widget shows the calendar alone.
-- **The location leaves the device with two decimals only,** about one kilometre.
+- **The location leaves the device with two decimals only,** about one kilometre, and so does the point of an event's town.
+- **An event's place leaves the device only as the name of its town,** for the geocoding of Open-Meteo: never its street, its venue or a place with no comma. With no location of the person, the widget asks for no forecast at all.
 - **The credit to Open-Meteo shows in the legend of the week view, with its link, and in the README.** Open-Meteo gives its data under CC BY 4.0, which asks for it.
 
 ## Rules

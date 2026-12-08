@@ -47,14 +47,17 @@ import {
   chartScale,
   degrees,
   forecastUrl,
+  geocodeUrl,
   heightOf,
   pointOf,
   readForecast,
+  readPlace,
   sky,
   twilight,
   weatherAt,
   weatherBetween,
   weatherOfDays,
+  townNames,
 } from "./forecast.js";
 
 const sizes = ["small", "medium", "large", "tall", "xlarge", "full", "header"];
@@ -65,6 +68,8 @@ const requestTimeoutMs = 15_000;
 const locationTimeoutMs = 8000;
 const calendarRefreshMs = 5 * 60_000;
 const weatherRefreshMs = 30 * 60_000;
+/** At most this many places of events get their own forecast, so a busy week asks little. */
+const placesMax = 12;
 const tickMs = 60_000;
 /** How long the widget waits for Eva's answer to hello: outside Eva no answer comes. */
 const helloWaitMs = 400;
@@ -98,6 +103,8 @@ const state = {
   weather: "none",
   forecast: null,
   airQuality: null,
+  /** The forecast at the place of an event, by the place's text: `{ name, forecast }`. */
+  places: new Map(),
   today: dayOf(new Date()),
 };
 let calendarTimer = 0;
@@ -161,7 +168,7 @@ async function loadCalendar() {
   // A new day starts here, also when the load fails, so the minute tick does not ask again each minute.
   state.today = today;
   clearTimeout(calendarTimer);
-  calendarTimer = setTimeout(() => void loadCalendar().then(scheduleDraw), calendarRefreshMs);
+  calendarTimer = setTimeout(() => void loadCalendar().then(drawAgain), calendarRefreshMs);
   if (calendars.failed === true || events.failed === true) {
     // A failure keeps the events that the widget shows, and the next load tries again. Only a
     // widget with no events yet says so.
@@ -314,6 +321,88 @@ async function loadWeather() {
   state.forecast = read;
   state.airQuality = airQualityOf(air.body);
   state.weather = "ready";
+  // The forecasts at the events' places get new too.
+  placeForecasts.clear();
+}
+
+/** The point of each town's name, or null when the search found none: a town does not move. */
+const towns = new Map();
+/** The forecast at each point, by its two decimals, until the next load of the weather. */
+const placeForecasts = new Map();
+let placesRun = 0;
+
+/** The town of an event's place, `{ name, latitude, longitude }`, or null: its names one by one. */
+async function findTown(place) {
+  for (const name of townNames(place)) {
+    if (!towns.has(name)) {
+      const answer = await request(geocodeUrl(name));
+      // A failed search asks again at the next load.
+      if (answer.status !== 200) continue;
+      towns.set(name, readPlace(answer.body));
+    }
+    const town = towns.get(name);
+    if (town !== null) return town;
+  }
+  return null;
+}
+
+/** The forecast at a town, in the time zone of the device, or null. */
+async function forecastAt(town) {
+  const key = `${town.latitude.toFixed(2)},${town.longitude.toFixed(2)}`;
+  if (!placeForecasts.has(key)) {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const read = readForecast((await request(forecastUrl(town, state.unit, zone))).body);
+    if (read === null) return null;
+    placeForecasts.set(key, read);
+  }
+  return placeForecasts.get(key);
+}
+
+/**
+ * The forecast at the place of each shown event inside the days of the forecast, one place after
+ * the other. An event whose place has no town keeps the forecast of the person's location. With no
+ * forecast of that location, the widget asks for no other: the weather is off.
+ */
+async function loadPlaces() {
+  placesRun += 1;
+  const run = placesRun;
+  if (state.weather !== "ready") return;
+  const days = [...state.forecast.days.keys()];
+  const first = days[0];
+  const last = days[days.length - 1];
+  const inside = (event) =>
+    event.start === undefined
+      ? event.date <= last && event.endDate >= first
+      : dayOf(event.start) <= last && dayOf(event.end) >= first;
+  const shown = visibleEvents(state.events, state.hidden, state.hideTitle);
+  const places = [
+    ...new Set(shown.filter((event) => event.place !== null && inside(event)).map((event) => event.place)),
+  ]
+    .filter((place) => townNames(place).length > 0)
+    .slice(0, placesMax);
+  const found = new Map();
+  for (const place of places) {
+    const town = await findTown(place);
+    const forecast = town === null ? null : await forecastAt(town);
+    // A newer run took over.
+    if (run !== placesRun) return;
+    if (forecast !== null) found.set(place, { name: town.name, forecast });
+  }
+  state.places = found;
+}
+
+/** Loads the forecasts at the events' places, then draws them. */
+function refreshPlaces() {
+  void loadPlaces().then(scheduleDraw);
+}
+
+/**
+ * The forecast of an event: `{ forecast, name }`, at its place's town when the widget found it,
+ * else at the person's location with a null name. Null with no forecast.
+ */
+function forecastOf(event) {
+  if (state.weather !== "ready") return null;
+  return state.places.get(event.place) ?? { forecast: state.forecast, name: null };
 }
 
 // --- Drawing helpers -----------------------------------------------------------------------------
@@ -692,10 +781,19 @@ function dayChart(day, next, scale, now) {
     const y = heightOf(scale, line);
     chart.append(svg("line", { class: "chart-line", x1: 0, x2: 24, y1: y, y2: y }));
   }
+  chart.append(...weatherMarks(day, next, scale));
+  if (now !== null) chart.append(svg("line", { class: "chart-now", x1: now, x2: now, y1: 0, y2: 100 }));
+  chart.append(svg("line", { class: "chart-marker", x1: 0, x2: 0, y1: 0, y2: 100 }));
+  return chart;
+}
+
+/** The rain bars and the temperature line of a day's chart. */
+function weatherMarks(day, next, scale) {
+  const marks = [];
   day.hours.forEach((hour, index) => {
     if (typeof hour.rain !== "number" || hour.rain <= 0) return;
     const height = hour.rain * 0.6;
-    chart.append(svg("rect", { class: "chart-rain", x: index + 0.1, y: 100 - height, width: 0.8, height }));
+    marks.push(svg("rect", { class: "chart-rain", x: index + 0.1, y: 100 - height, width: 0.8, height }));
   });
   const points = [];
   day.hours.forEach((hour, index) => {
@@ -705,10 +803,8 @@ function dayChart(day, next, scale, now) {
   // The line runs on to the first hour of the next day, so it does not break between columns.
   const first = next?.hours[0]?.temperature;
   if (typeof first === "number" && points.length > 0) points.push(`24,${String(heightOf(scale, first))}`);
-  if (points.length > 1) chart.append(svg("polyline", { class: "chart-temperature", points: points.join(" ") }));
-  if (now !== null) chart.append(svg("line", { class: "chart-now", x1: now, x2: now, y1: 0, y2: 100 }));
-  chart.append(svg("line", { class: "chart-marker", x1: 0, x2: 0, y1: 0, y2: 100 }));
-  return chart;
+  if (points.length > 1) marks.push(svg("polyline", { class: "chart-temperature", points: points.join(" ") }));
+  return marks;
 }
 
 /**
@@ -783,9 +879,13 @@ function drawGrid(view, viewKind) {
   part("range").textContent = rangeLabel(days[0], days[days.length - 1]);
   const forecasts = days.map(weatherDay);
   const withWeather = forecasts.some((day) => day !== null);
+  // The scale holds the forecasts at the events' places too, so the line during an event fits.
+  const placeDays = [...state.places.values()].flatMap(({ forecast }) =>
+    days.map((day) => forecast.days.get(day) ?? null),
+  );
   const scale = withWeather
     ? chartScale(
-        forecasts.flatMap((day) => (day === null ? [] : day.hours.map((hour) => hour.temperature))),
+        [...forecasts, ...placeDays].flatMap((day) => (day === null ? [] : day.hours.map((hour) => hour.temperature))),
         state.unit,
       )
     : null;
@@ -830,7 +930,7 @@ function drawGrid(view, viewKind) {
     return cell;
   });
   grid.append(head);
-  shownCharts = { days, charts };
+  shownCharts = { days, charts, scale };
 
   // The all-day row: one bar for each event over its days, in lanes. The cells of the days draw
   // the lines between the days behind the bars.
@@ -969,7 +1069,11 @@ function watchHover(grid) {
       grid.hoverLine.classList.add("is-on");
     } else return clear();
     hours = Math.max(0, Math.min(23.99, hours));
-    const weather = weatherAt(forecast, hours);
+    // Over an event, the weather during it: at its place when it has its own forecast.
+    const over = event.target.closest(".event, .all-day-event");
+    const during = over === null ? null : (eventOf.get(over) ?? null);
+    const own = during === null ? null : placeDay(during, grid.days[index]);
+    const weather = weatherAt(own?.day ?? forecast, hours);
     // The marker of the day under the pointer is the strong one.
     markers.forEach((marker, other) => {
       if (marker === null) return;
@@ -977,9 +1081,7 @@ function watchHover(grid) {
       marker.setAttribute("x2", String(hours));
       marker.classList.toggle("is-current", other === index);
     });
-    // Over an event, the temperature and the rain take its calendar's colour: the weather during it.
-    const over = event.target.closest(".event, .all-day-event");
-    const during = over === null ? null : (eventOf.get(over) ?? null);
+    // Over an event, the temperature and the rain take its calendar's colour.
     const colour = during === null ? null : (state.calendars.get(during.calendarId) ?? unknownCalendar).color;
     grid.readout.classList.toggle("is-event", during !== null);
     if (colour === null) grid.readout.style.removeProperty("--calendar-colour");
@@ -1032,16 +1134,31 @@ function markCharts(event) {
       if (calendar.color !== null) rect.style.setProperty("--calendar-colour", calendar.color);
       // Under the temperature line, so the line stays in view.
       chart.insertBefore(rect, chart.querySelector(".chart-temperature, .chart-now, .chart-marker"));
-      chart.insertBefore(eventWeatherMark(chart, from, to, calendar), chart.querySelector(".chart-now, .chart-marker"));
+      chart.insertBefore(
+        eventWeatherMark(chart, from, to, calendar, placeDay(event, day)),
+        chart.querySelector(".chart-now, .chart-marker"),
+      );
     }
   });
 }
 
 /**
- * The temperature line and the rain bars of a chart over the event's hours, in its calendar's
- * colour: the weather during the event. A nested svg of those hours cuts them at its edges.
+ * The forecast of a day at the town of an event's place, with the next day for the end of its line:
+ * `{ day, next }`, or null when the event has no forecast of its own or none of that day.
  */
-function eventWeatherMark(chart, from, to, calendar) {
+function placeDay(event, day) {
+  const own = state.weather === "ready" ? state.places.get(event.place) : undefined;
+  const weather = own?.forecast.days.get(day);
+  if (weather === undefined) return null;
+  return { day: weather, next: own.forecast.days.get(addDays(day, 1)) ?? null };
+}
+
+/**
+ * The temperature line and the rain bars of a chart over the event's hours, in its calendar's
+ * colour: the weather during the event, at its place when it has its own forecast. A nested svg of
+ * those hours cuts them at its edges.
+ */
+function eventWeatherMark(chart, from, to, calendar, own) {
   const width = roundHours(to - from);
   const during = svg("svg", {
     class: "chart-event-weather",
@@ -1053,8 +1170,11 @@ function eventWeatherMark(chart, from, to, calendar) {
     preserveAspectRatio: "none",
   });
   if (calendar.color !== null) during.style.setProperty("--calendar-colour", calendar.color);
-  for (const part of chart.querySelectorAll(":scope > .chart-rain, :scope > .chart-temperature"))
-    during.append(part.cloneNode(false));
+  // At the event's own place, its own forecast; else the marks of the chart, at the person's location.
+  if (own !== null) during.append(...weatherMarks(own.day, own.next, shownCharts.scale));
+  else
+    for (const part of chart.querySelectorAll(":scope > .chart-rain, :scope > .chart-temperature"))
+      during.append(part.cloneNode(false));
   return during;
 }
 
@@ -1102,11 +1222,12 @@ function detailRow(className, mark, ...content) {
  * chance of rain and where the forecast is, or null with no forecast.
  */
 function eventWeather(event) {
-  if (state.weather !== "ready") return null;
+  const where = forecastOf(event);
+  if (where === null) return null;
   const during =
     event.start === undefined
-      ? weatherOfDays(state.forecast, event.date, event.endDate)
-      : weatherBetween(state.forecast, event.start, event.end);
+      ? weatherOfDays(where.forecast, event.date, event.endDate)
+      : weatherBetween(where.forecast, event.start, event.end);
   if (during === null) return null;
   const parts = [];
   let mark = icon("cloud");
@@ -1124,8 +1245,8 @@ function eventWeather(event) {
     rain.append(lineIcon("rain"), `${String(during.rain)}%`);
     parts.push(rain);
   }
-  // The widget has one forecast, at the person's location: never at the event's place.
-  parts.push(element("span", "weather-where", "At your location"));
+  // The forecast at the town of the event's place, else at the person's location.
+  parts.push(element("span", "weather-where", where.name === null ? "At your location" : `At ${where.name}`));
   return detailRow("tooltip-weather", mark, ...parts);
 }
 
@@ -1580,6 +1701,12 @@ function drawView() {
   if (!legendShown && hiddenCount() > 0) part("hidden").textContent = hiddenText();
 }
 
+/** After a load: draws, then loads the forecasts at the events' places, which may be new. */
+function drawAgain() {
+  scheduleDraw();
+  refreshPlaces();
+}
+
 /** Draws on the next frame, once, however many changes ask for it. */
 function scheduleDraw() {
   cancelAnimationFrame(drawFrame);
@@ -1598,13 +1725,14 @@ async function start() {
   await Promise.all([loadCalendar(), loadWeather(), hello()]);
   watchEvents();
   draw();
+  refreshPlaces();
   new ResizeObserver(scheduleDraw).observe(root);
   // The now line moves, and at midnight a new day starts.
   setInterval(() => {
-    if (dayOf(new Date()) !== state.today) void loadCalendar().then(scheduleDraw);
+    if (dayOf(new Date()) !== state.today) void loadCalendar().then(drawAgain);
     else scheduleDraw();
   }, tickMs);
-  setInterval(() => void loadWeather().then(scheduleDraw), weatherRefreshMs);
+  setInterval(() => void loadWeather().then(drawAgain), weatherRefreshMs);
   // Tests wait for this flag: every part of the widget has its content now.
   root.dataset.ready = "true";
 }

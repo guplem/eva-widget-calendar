@@ -21,7 +21,7 @@ const codes = [2, 61, 3, 0, 0, 2, 63];
  * A made-up Open-Meteo answer for 7 days from `first`: a mild day curve, rain in the afternoon of
  * some days, with light rain as the sky of those hours, and the sun up from 07:12 to 18:51.
  */
-export function forecastFor(first = testToday) {
+export function forecastFor(first = testToday, { warmer = 0 } = {}) {
   const days = Array.from({ length: 7 }, (_, index) => addDays(first, index));
   const time = [];
   const temperature = [];
@@ -31,7 +31,7 @@ export function forecastFor(first = testToday) {
     for (let hour = 0; hour < 24; hour += 1) {
       time.push(`${day}T${String(hour).padStart(2, "0")}:00`);
       const curve = Math.max(0, Math.sin((Math.PI * (hour - 6)) / 16));
-      temperature.push(Math.round((7 + index * 0.5 + 9 * curve) * 10) / 10);
+      temperature.push(Math.round((7 + warmer + index * 0.5 + 9 * curve) * 10) / 10);
       const chance = index % 3 === 1 && hour >= 13 && hour < 20 ? 60 : index === 0 && hour >= 17 ? 35 : 0;
       rain.push(chance);
       // A rainy hour has light rain; the others have the sky of their day.
@@ -47,8 +47,8 @@ export function forecastFor(first = testToday) {
     daily: {
       time: days,
       weather_code: codes,
-      temperature_2m_max: days.map((_, index) => 16 + index * 0.5),
-      temperature_2m_min: days.map((_, index) => 7 + index * 0.5),
+      temperature_2m_max: days.map((_, index) => 16 + warmer + index * 0.5),
+      temperature_2m_min: days.map((_, index) => 7 + warmer + index * 0.5),
       sunrise: days.map((day) => `${day}T07:12`),
       sunset: days.map((day) => `${day}T18:51`),
       uv_index_max: days.map(() => 3.2),
@@ -57,10 +57,12 @@ export function forecastFor(first = testToday) {
 }
 
 /**
- * Answers Open-Meteo with the made-up forecast and an air quality of 28, or with `status`. Returns
+ * Answers Open-Meteo with the made-up forecast and an air quality of 28, or with `status`. Its
+ * geocoding finds the towns of `places`, a map of a name to `{ latitude, longitude }`, and no other.
+ * The forecast at a point of `places` is 10° warmer than the one of the person's location. Returns
  * the list of the addresses that the widget asked for, as URL objects.
  */
-export async function fakeWeather(page, { status = 200, first = testToday } = {}) {
+export async function fakeWeather(page, { status = 200, first = testToday, places = {} } = {}) {
   const requests = [];
   const answer = (body) => ({
     status: 200,
@@ -69,13 +71,24 @@ export async function fakeWeather(page, { status = 200, first = testToday } = {}
     headers: { "access-control-allow-origin": "*" },
     body: JSON.stringify(body),
   });
+  const latitudes = new Set(Object.values(places).map((point) => point.latitude.toFixed(2)));
   await page.route("https://api.open-meteo.com/**", (route) => {
-    requests.push(new URL(route.request().url()));
-    return route.fulfill(status === 200 ? answer(forecastFor(first)) : { status });
+    const url = new URL(route.request().url());
+    requests.push(url);
+    const warmer = latitudes.has(url.searchParams.get("latitude")) ? 10 : 0;
+    return route.fulfill(status === 200 ? answer(forecastFor(first, { warmer })) : { status });
   });
   await page.route("https://air-quality-api.open-meteo.com/**", (route) => {
     requests.push(new URL(route.request().url()));
     return route.fulfill(status === 200 ? answer({ current: { european_aqi: 28 } }) : { status });
+  });
+  await page.route("https://geocoding-api.open-meteo.com/**", (route) => {
+    const url = new URL(route.request().url());
+    requests.push(url);
+    const name = url.searchParams.get("name");
+    const point = places[name];
+    if (status !== 200) return route.fulfill({ status });
+    return route.fulfill(answer(point === undefined ? { generationtime_ms: 0.3 } : { results: [{ name, ...point }] }));
   });
   return requests;
 }
