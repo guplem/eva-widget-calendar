@@ -129,6 +129,16 @@ test.describe("the event's hours in the chart", () => {
       .first()
       .evaluate((node) => getComputedStyle(node).getPropertyValue("fill"));
     expect(fill).toBe("rgb(63, 81, 181)");
+    // The clouds of those hours too, over the rain and under the temperature.
+    const clouds = during.locator(".chart-clouds");
+    await expect(clouds).toHaveCount(1);
+    const cloudFill = await clouds.evaluate((node) => getComputedStyle(node).getPropertyValue("fill"));
+    expect(cloudFill).toBe("rgb(63, 81, 181)");
+    const order = await during.evaluate((node) =>
+      [...node.children].map((child) => child.getAttribute("class")?.split(" ")[0] ?? ""),
+    );
+    expect(order.lastIndexOf("chart-rain")).toBeLessThan(order.indexOf("chart-clouds"));
+    expect(order.indexOf("chart-clouds")).toBeLessThan(order.indexOf("chart-temperature"));
     // The readout of the corner takes the event's colour too, and loses it off the event.
     const readout = page.locator(".readout");
     await expect(readout).toHaveClass(/is-event/);
