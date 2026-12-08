@@ -458,6 +458,17 @@ export function untilText(milliseconds) {
   return days === 1 ? "in 1 day" : `in ${String(days)} days`;
 }
 
+const weekdayNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+/**
+ * True when a week starts on this day. `firstDay` is the firstDayOfWeek input, such as "sunday";
+ * an unknown or missing value means Monday.
+ */
+export function isWeekStart(day, firstDay = "monday") {
+  const named = typeof firstDay === "string" ? weekdayNames.indexOf(firstDay.toLowerCase()) : -1;
+  return new Date(`${day}T00:00:00Z`).getUTCDay() === (named === -1 ? 1 : named);
+}
+
 /** The name of a day: `{ weekday: "Wed", date: 18, month: "Nov", relative: "Today" | "Tomorrow" | null }`. */
 export function dayName(day, today) {
   const date = new Date(`${day}T00:00:00Z`);

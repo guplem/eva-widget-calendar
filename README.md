@@ -46,6 +46,7 @@ Weather data by [Open-Meteo](https://open-meteo.com/), under [CC BY 4.0](https:/
 - **Your location,** optional, for the forecast. The widget sends it to `https://api.open-meteo.com` and `https://air-quality-api.open-meteo.com`, rounded to two decimals, about one kilometre. With no location, the widget shows the calendar with no weather.
 - **The town of an event's place,** for the forecast during the event. When the place is an address with commas, such as `Stadium, 10 Avenue Simone Veil, 69150 Décines-Charpieu, France`, the widget takes the town from it and sends only the town's name to `https://geocoding-api.open-meteo.com`. Then it asks `https://api.open-meteo.com` for the forecast at that town, rounded to two decimals. It never sends the street, the venue, or a place with no comma, such as `Room B`. An event whose town is not found shows the forecast at your location.
 - The `unit` input picks Celsius or Fahrenheit.
+- The `firstDayOfWeek` input picks the day that starts a week, Monday by default. The time grid draws a stronger line before it.
 - The `hideTitles` input hides the events whose title matches it, such as a repeated block that tells you nothing. See [Hide events by title](#hide-events-by-title).
 - **Two asks,** each approved by you: `chat`, to put a text about an event in Eva's message box, and `open`, to open an event's project in Eva. The widget sends an ask only after your tap, and Eva never sends a chat by herself.
 

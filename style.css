@@ -486,6 +486,13 @@ button:focus-visible {
   border-left: 1px solid var(--line, #d9dce5);
 }
 
+/* The line before the first day of a week is thicker and darker than the line between days. */
+.day-head.is-week-start,
+.all-day-cell.is-week-start,
+.day-column.is-week-start {
+  border-left: 2px solid color-mix(in srgb, var(--muted, #5d6475) 55%, var(--line, #d9dce5));
+}
+
 .day-head.is-today {
   background: var(--soft, #e6f0ff);
 }
