@@ -14,6 +14,7 @@ import {
   hourHeight,
   hourRange,
   isWholeDay,
+  isWeekStart,
   layoutParts,
   moveExample,
   nextEvent,
@@ -369,4 +370,17 @@ test("the date labels", () => {
   assert.equal(rangeLabel("2026-11-30", "2026-11-30"), "Mon 30 Nov");
   assert.equal(clock(14 + 20 / 60), "14:20");
   assert.equal(clock(9), "09:00");
+});
+
+test("isWeekStart is true for the first day of the week, Monday unless the config names another", () => {
+  // 2026-03-16 is a Monday, 2026-03-15 a Sunday.
+  assert.equal(isWeekStart("2026-03-16"), true);
+  assert.equal(isWeekStart("2026-03-15"), false);
+  assert.equal(isWeekStart("2026-03-15", "sunday"), true);
+  assert.equal(isWeekStart("2026-03-16", "sunday"), false);
+  assert.equal(isWeekStart("2026-03-16", "Saturday"), false);
+  assert.equal(isWeekStart("2026-03-14", "Saturday"), true);
+  // An unknown or missing value falls back to Monday.
+  assert.equal(isWeekStart("2026-03-16", "someday"), true);
+  assert.equal(isWeekStart("2026-03-16", 3), true);
 });

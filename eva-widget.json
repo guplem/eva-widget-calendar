@@ -41,6 +41,16 @@
       "default": "celsius"
     },
     {
+      "id": "firstDayOfWeek",
+      "type": "choice",
+      "label": "First day of the week",
+      "description": "The day that starts a week, such as monday or sunday.",
+      "why": "The widget draws a stronger line before this day, so you see where a week ends.",
+      "required": false,
+      "choices": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+      "default": "monday"
+    },
+    {
       "id": "hideTitles",
       "type": "text",
       "label": "Hide events by title",

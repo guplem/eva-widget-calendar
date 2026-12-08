@@ -20,6 +20,7 @@ import {
   hourHeight,
   hourRange,
   hoursOf,
+  isWeekStart,
   layoutParts,
   menuEntries,
   menuPosition,
@@ -83,6 +84,8 @@ const part = (role) => root.querySelector(`[data-role="${role}"]`);
 const state = {
   size: "full",
   unit: "celsius",
+  /** The firstDayOfWeek input: the day that starts a week, where the grid draws a stronger line. */
+  firstDayOfWeek: "monday",
   /** loading, ready, off (Eva answers null) or error. */
   calendar: "loading",
   calendars: new Map(),
@@ -911,9 +914,12 @@ function drawGrid(view, viewKind) {
   }
   head.append(corner);
   const charts = days.map(() => null);
+  // The line before the first day of a week is stronger, except before the first day shown.
+  const weekStarts = days.map((day, index) => index > 0 && isWeekStart(day, state.firstDayOfWeek));
   const heads = days.map((day, index) => {
     const cell = element("div", "day-head");
     if (day === state.today) cell.classList.add("is-today");
+    if (weekStarts[index]) cell.classList.add("is-week-start");
     const name = element("span", "day-head-name", dayLabel(day));
     cell.append(name);
     const forecast = forecasts[index];
@@ -942,6 +948,7 @@ function drawGrid(view, viewKind) {
     days.forEach((day, index) => {
       const cell = element("div", "all-day-cell");
       if (day === state.today) cell.classList.add("is-today");
+      if (weekStarts[index]) cell.classList.add("is-week-start");
       cell.style.setProperty("grid-column", String(index + 2));
       row.append(cell);
     });
@@ -961,9 +968,10 @@ function drawGrid(view, viewKind) {
   const scroll = element("div", "grid-scroll");
   const body = element("div", "grid-body");
   const axis = element("div", "axis");
-  const columns = days.map((day) => {
+  const columns = days.map((day, index) => {
     const column = element("div", "day-column");
     if (day === state.today) column.classList.add("is-today");
+    if (weekStarts[index]) column.classList.add("is-week-start");
     return column;
   });
   const hoverLine = element("div", "hover-line");
@@ -1721,6 +1729,7 @@ async function start() {
   watchAnswers();
   const config = (await request("config.json")).body ?? {};
   if (config.unit === "fahrenheit") state.unit = "fahrenheit";
+  if (typeof config.firstDayOfWeek === "string") state.firstDayOfWeek = config.firstDayOfWeek;
   state.hideTitle = titleFilter(config.hideTitles);
   await Promise.all([loadCalendar(), loadWeather(), hello()]);
   watchEvents();

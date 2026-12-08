@@ -544,3 +544,35 @@ test.describe("the details of an event", () => {
     });
   }
 });
+
+test.describe("the line between weeks", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  const configWith = (page, values) =>
+    page.route("**/config.json", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(values) }),
+    );
+  const width = (locator) => locator.evaluate((node) => Number.parseFloat(getComputedStyle(node).borderLeftWidth));
+
+  test("by default a week starts on Monday, with a line thicker than the line between days", async ({ page }) => {
+    await open(page, "xlarge");
+    await expect(page.locator(".day-head.is-week-start .day-head-name")).toHaveText(["Mon 16"]);
+    await expect(page.locator(".day-column.is-week-start")).toHaveCount(1);
+    await expect(page.locator(".all-day-cell.is-week-start")).toHaveCount(1);
+    const monday = page.locator(".day-column").nth(5);
+    await expect(monday).toHaveClass(/is-week-start/);
+    expect(await width(monday)).toBeGreaterThan(await width(page.locator(".day-column").nth(4)));
+  });
+
+  test("the first day of the week of config.json moves the line", async ({ page }) => {
+    await configWith(page, { firstDayOfWeek: "sunday" });
+    await open(page, "xlarge");
+    await expect(page.locator(".day-head.is-week-start .day-head-name")).toHaveText(["Sun 15"]);
+  });
+
+  test("a week that starts on the first day shown draws no line before it", async ({ page }) => {
+    await configWith(page, { firstDayOfWeek: "wednesday" });
+    await open(page, "xlarge");
+    await expect(page.locator(".day-head.is-week-start")).toHaveCount(0);
+  });
+});
