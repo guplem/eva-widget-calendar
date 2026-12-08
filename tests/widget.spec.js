@@ -51,6 +51,25 @@ test.describe("the week view", () => {
     await expect(page.locator(".chart-now")).toHaveCount(1);
   });
 
+  test("marks today only on the top of its day header, not on its chart, its all-day cell or its hours", async ({
+    page,
+  }) => {
+    await open(page, "xlarge");
+    await expect(page.locator(".all-day-cell.is-today")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(page.locator(".day-column.is-today")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    // A pixel of a day's header, at its top and in its chart, with the drawings of the charts hidden.
+    await page.locator(".day-head .chart").evaluateAll((charts) => {
+      for (const chart of charts) chart.style.setProperty("visibility", "hidden");
+    });
+    const pixel = async (index, part) => {
+      const area = await box(page.locator(part).nth(index));
+      const shot = await page.screenshot({ clip: { x: area.x + area.width / 2, y: area.y + 2, width: 1, height: 1 } });
+      return shot.toString("base64");
+    };
+    expect(await pixel(0, ".day-head")).not.toBe(await pixel(1, ".day-head"));
+    expect(await pixel(0, ".day-head .chart")).toBe(await pixel(1, ".day-head .chart"));
+  });
+
   test("gives each calendar its colour and its own pattern, also in the legend", async ({ page }) => {
     await open(page, "xlarge");
     const keys = page.locator(".legend-key");
