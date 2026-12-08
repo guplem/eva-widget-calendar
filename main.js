@@ -46,12 +46,14 @@ import {
   airQualityOf,
   airQualityUrl,
   chartScale,
+  cloudCurtain,
   degrees,
   forecastUrl,
   geocodeUrl,
   heightOf,
   pointOf,
   readForecast,
+  rainLevel,
   readPlace,
   sky,
   twilight,
@@ -745,7 +747,10 @@ function trimToFit(box) {
 /** A count of the drawn charts, so the id of each gradient is unique in the page. */
 let chartCount = 0;
 
-/** One day's chart: night, rain bars, the temperature line on the shared scale, and now. */
+/**
+ * One day's chart, back to front: the night, the rain bars, the clouds, the temperature line on the
+ * shared scale, and now.
+ */
 function dayChart(day, next, scale, now) {
   const chart = svg("svg", {
     class: "chart",
@@ -782,14 +787,28 @@ function dayChart(day, next, scale, now) {
   return chart;
 }
 
-/** The rain bars and the temperature line of a day's chart. */
+/**
+ * The rain bars, the clouds and the temperature line of a day's chart, back to front. A bar is as
+ * tall as the chance of rain, and as dark as its millimetres. The clouds hang from the top, as long
+ * as the cloud cover, over the rain.
+ */
 function weatherMarks(day, next, scale) {
   const marks = [];
   day.hours.forEach((hour, index) => {
     if (typeof hour.rain !== "number" || hour.rain <= 0) return;
-    const height = hour.rain * 0.6;
-    marks.push(svg("rect", { class: "chart-rain", x: index + 0.1, y: 100 - height, width: 0.8, height }));
+    const height = Math.min(100, hour.rain);
+    marks.push(
+      svg("rect", {
+        class: `chart-rain is-${rainLevel(hour.precipitation)}`,
+        x: index + 0.1,
+        y: 100 - height,
+        width: 0.8,
+        height,
+      }),
+    );
   });
+  const clouds = cloudCurtain(day.hours, next?.hours[0] ?? null);
+  if (clouds !== null) marks.push(svg("path", { class: "chart-clouds", d: clouds }));
   const points = [];
   day.hours.forEach((hour, index) => {
     if (typeof hour.temperature === "number")
@@ -1081,7 +1100,7 @@ function watchHover(grid) {
       marker.setAttribute("x2", String(hours));
       marker.classList.toggle("is-current", other === index);
     });
-    // Over an event, the temperature and the rain take its calendar's colour.
+    // Over an event, the temperature, the rain and the clouds take its calendar's colour.
     const colour = during === null ? null : (state.calendars.get(during.calendarId) ?? unknownCalendar).color;
     grid.readout.classList.toggle("is-event", during !== null);
     if (colour === null) grid.readout.style.removeProperty("--calendar-colour");
@@ -1091,12 +1110,21 @@ function watchHover(grid) {
       element("span", "readout-hour", clock(hours)),
       element("span", "readout-temperature", degrees(weather.temperature)),
       element("span", "readout-rain", typeof weather.rain === "number" ? `${String(weather.rain)}%` : "–"),
+      readoutClouds(weather.clouds),
     );
     grid.grid.classList.add("is-hovering");
   };
   grid.grid.addEventListener("pointermove", show);
   grid.grid.addEventListener("pointerdown", show);
   grid.grid.addEventListener("pointerleave", clear);
+}
+
+/** The cloud cover of the readout, after a cloud: "–" with no cover. */
+function readoutClouds(clouds) {
+  const node = element("span", "readout-clouds");
+  node.title = "Cloud cover";
+  node.append(icon("cloud"), typeof clouds === "number" ? `${String(Math.round(clouds))}%` : "–");
+  return node;
 }
 
 // --- The event's hours in the charts ------------------------------------------------------------
@@ -1154,8 +1182,8 @@ function placeDay(event, day) {
 }
 
 /**
- * The temperature line and the rain bars of a chart over the event's hours, in its calendar's
- * colour: the weather during the event, at its place when it has its own forecast. A nested svg of
+ * The rain bars, the clouds and the temperature line of a chart over the event's hours, in its
+ * calendar's colour: the weather during the event, at its place when it has its own forecast. A nested svg of
  * those hours cuts them at its edges.
  */
 function eventWeatherMark(chart, from, to, calendar, own) {
@@ -1173,7 +1201,9 @@ function eventWeatherMark(chart, from, to, calendar, own) {
   // At the event's own place, its own forecast; else the marks of the chart, at the person's location.
   if (own !== null) during.append(...weatherMarks(own.day, own.next, shownCharts.scale));
   else
-    for (const part of chart.querySelectorAll(":scope > .chart-rain, :scope > .chart-temperature"))
+    for (const part of chart.querySelectorAll(
+      ":scope > .chart-rain, :scope > .chart-clouds, :scope > .chart-temperature",
+    ))
       during.append(part.cloneNode(false));
   return during;
 }

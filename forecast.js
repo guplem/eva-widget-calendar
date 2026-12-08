@@ -71,7 +71,7 @@ export function forecastUrl(point, unit = "celsius", timeZone = null) {
   const query = new URLSearchParams({
     ...place(point),
     ...(timeZone === null ? { current: "temperature_2m,weather_code,is_day" } : {}),
-    hourly: "temperature_2m,precipitation_probability,weather_code",
+    hourly: "temperature_2m,precipitation_probability,precipitation,cloud_cover,weather_code",
     daily: "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max",
     timezone: timeZone ?? "auto",
     forecast_days: "7",
@@ -142,7 +142,9 @@ export function hourOf(time) {
  * The forecast of an Open-Meteo answer: `{ now, days }`, or null when it holds no forecast.
  * `now` is `{ temperature, code, isDay }` or null. `days` maps each day to
  * `{ date, code, high, low, sunrise, sunset, uv, hours }`: sunrise and sunset in hours, and
- * `hours` with 24 `{ temperature, rain, code }`, where a missing value is null.
+ * `hours` with 24 `{ temperature, rain, precipitation, clouds, code }`, where a missing value is
+ * null: `rain` is the chance of rain in %, `precipitation` the rain in mm and `clouds` the cloud
+ * cover in %.
  */
 export function readForecast(body) {
   const daily = body?.daily;
@@ -158,12 +160,20 @@ export function readForecast(body) {
       sunrise: hourOf(list(daily, "sunrise")[index]),
       sunset: hourOf(list(daily, "sunset")[index]),
       uv: number(list(daily, "uv_index_max")[index]),
-      hours: Array.from({ length: 24 }, () => ({ temperature: null, rain: null, code: null })),
+      hours: Array.from({ length: 24 }, () => ({
+        temperature: null,
+        rain: null,
+        precipitation: null,
+        clouds: null,
+        code: null,
+      })),
     });
   });
   const hourly = body?.hourly;
   const temperatures = list(hourly, "temperature_2m");
   const rain = list(hourly, "precipitation_probability");
+  const precipitation = list(hourly, "precipitation");
+  const clouds = list(hourly, "cloud_cover");
   const codes = list(hourly, "weather_code");
   list(hourly, "time").forEach((time, index) => {
     const day = days.get(typeof time === "string" ? time.slice(0, 10) : "");
@@ -172,6 +182,8 @@ export function readForecast(body) {
     day.hours[Math.floor(hour)] = {
       temperature: number(temperatures[index]),
       rain: number(rain[index]),
+      precipitation: number(precipitation[index]),
+      clouds: number(clouds[index]),
       code: number(codes[index]),
     };
   });
@@ -188,7 +200,7 @@ function number(value) {
 }
 
 /**
- * The weather at a time of day, for the readout: `{ temperature, rain }`. Open-Meteo gives one
+ * The weather at a time of day, for the readout: `{ temperature, rain, clouds }`. Open-Meteo gives one
  * value at the start of each hour; the temperature runs in a line between them.
  */
 export function weatherAt(day, hours) {
@@ -200,7 +212,7 @@ export function weatherAt(day, hours) {
     typeof here.temperature === "number" && typeof next.temperature === "number"
       ? here.temperature + (next.temperature - here.temperature) * share
       : here.temperature;
-  return { temperature, rain: here.rain };
+  return { temperature, rain: here.rain, clouds: here.clouds ?? null };
 }
 
 /**
@@ -347,6 +359,46 @@ export function twilight(sunrise, sunset) {
     );
   const hours = [0, 24, ...sides.flat().map((point) => point.hour)].filter((hour) => hour >= 0 && hour <= 24);
   return [...new Set(hours.map(rounded))].sort((a, b) => a - b).map((hour) => ({ hour, night: rounded(of(hour)) }));
+}
+
+/**
+ * The clouds of a day's chart, in a chart of 24 by 100: the path of a curtain that hangs from the
+ * top, as long as the cloud cover of each hour (100 % reaches the bottom). Each hour's cover sits at
+ * the start of its hour, as the temperature does, and the curve runs on to the first hour of `next`,
+ * so it does not break between days. Its control points stay inside the chart, so the curve never
+ * leaves it. Null with fewer than two hours with a cover.
+ */
+export function cloudCurtain(hours, next) {
+  const points = [];
+  hours.forEach((hour, index) => {
+    if (typeof hour?.clouds === "number") points.push([index, clamp(hour.clouds)]);
+  });
+  if (typeof next?.clouds === "number" && points.length > 0) points.push([24, clamp(next.clouds)]);
+  if (points.length < 2) return null;
+  const text = (value) => String(rounded(value));
+  let path = `M0,0 L0,${text(points[0][1])} L${text(points[0][0])},${text(points[0][1])}`;
+  points.slice(1).forEach(([x, y], index) => {
+    // A curve through the points, with the tangents of Catmull-Rom.
+    const [x1, y1] = points[index];
+    const [x0, y0] = points[index - 1] ?? points[index];
+    const [x3, y3] = points[index + 2] ?? [x, y];
+    const first = [x1 + (x - x0) / 6, clamp(y1 + (y - y0) / 6)];
+    const second = [x - (x3 - x1) / 6, clamp(y - (y3 - y1) / 6)];
+    path += ` C${text(first[0])},${text(first[1])} ${text(second[0])},${text(second[1])} ${text(x)},${text(y)}`;
+  });
+  const [lastX, lastY] = points.at(-1);
+  const edge = lastX === 24 ? "" : ` L24,${text(lastY)}`;
+  return `${path}${edge} L24,0 Z`;
+}
+
+function clamp(value) {
+  return Math.max(0, Math.min(100, value));
+}
+
+/** The shade of a rain bar by the rain of its hour in mm: light under 1, heavy from 4. */
+export function rainLevel(millimetres) {
+  if (typeof millimetres !== "number" || millimetres < 1) return "light";
+  return millimetres < 4 ? "medium" : "heavy";
 }
 
 /** The height of a temperature in a chart of 100 units, the top at 0. */

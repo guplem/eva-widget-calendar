@@ -537,9 +537,24 @@ button:focus-visible {
   vector-effect: non-scaling-stroke;
 }
 
+/* A rain bar is as dark as the rain of its hour in mm. */
 .chart-rain {
   fill: var(--accent, #3b82f6);
   opacity: 0.35;
+}
+
+.chart-rain.is-medium {
+  opacity: 0.55;
+}
+
+.chart-rain.is-heavy {
+  opacity: 0.8;
+}
+
+/* The clouds hang from the top, over the rain: the rain shows through them. */
+.chart-clouds {
+  fill: var(--muted, #5d6475);
+  opacity: 0.38;
 }
 
 .chart-temperature {
@@ -591,7 +606,20 @@ button:focus-visible {
 
 .chart-event-weather .chart-rain {
   fill: var(--calendar-colour, var(--accent, #3b82f6));
+  opacity: 0.55;
+}
+
+.chart-event-weather .chart-rain.is-medium {
   opacity: 0.7;
+}
+
+.chart-event-weather .chart-rain.is-heavy {
+  opacity: 0.9;
+}
+
+.chart-event-weather .chart-clouds {
+  fill: var(--calendar-colour, var(--accent, #3b82f6));
+  opacity: 0.32;
 }
 
 .grid.is-hovering .chart-marker {
@@ -643,6 +671,17 @@ button:focus-visible {
 
 .readout-rain {
   color: var(--accent-ink, #2563eb);
+}
+
+.readout-clouds {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.readout-clouds .icon {
+  width: 10px;
+  height: 10px;
 }
 
 /* On an event, the weather of that moment is the weather during the event: in its colour. */

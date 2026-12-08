@@ -80,6 +80,37 @@ test.describe("the week view", () => {
     await expect(chart.locator(".chart-glow")).toHaveCount(0);
   });
 
+  test("each chart draws, back to front, the night, the rain, the clouds from the top and the temperature", async ({
+    page,
+  }) => {
+    await open(page, "xlarge");
+    // Thursday: rain from 13:00 to 20:00, at 60 %, overcast in those hours.
+    const chart = page.locator(".day-head .chart").nth(1);
+    await expect(chart.locator(".chart-clouds")).toHaveCount(1);
+    const order = await chart.evaluate((node) =>
+      [...node.children].map((child) => child.getAttribute("class")?.split(" ")[0] ?? ""),
+    );
+    const first = (name) => order.indexOf(name);
+    expect(first("chart-night")).toBeLessThan(first("chart-rain"));
+    expect(first("chart-rain")).toBeLessThan(first("chart-clouds"));
+    expect(first("chart-clouds")).toBeLessThan(first("chart-temperature"));
+    // The curtain hangs from the top, and reaches the bottom at 100 % of clouds.
+    const path = await chart.locator(".chart-clouds").getAttribute("d");
+    expect(path.startsWith("M0,0 ")).toBe(true);
+    expect(path).toContain(",100");
+    // A bar's height is its chance of rain, over the whole chart; its shade is its millimetres.
+    const bar = chart.locator(".chart-rain").first();
+    await expect(bar).toHaveAttribute("height", "60");
+    await expect(chart.locator(".chart-rain.is-heavy")).toHaveCount(2);
+    await expect(chart.locator(".chart-rain.is-light")).toHaveCount(5);
+    const shade = (name) =>
+      chart
+        .locator(`.chart-rain.${name}`)
+        .first()
+        .evaluate((node) => Number(getComputedStyle(node).opacity));
+    expect(await shade("is-heavy")).toBeGreaterThan(await shade("is-light"));
+  });
+
   test("each label of the scale sits on its reference line", async ({ page }) => {
     await open(page, "xlarge");
     const labels = await page.locator(".scale-label").evaluateAll((nodes) =>
@@ -122,6 +153,8 @@ test.describe("the week view", () => {
     await expect(page.locator(".readout-hour")).toHaveText(/^15:0\d$/);
     await expect(page.locator(".readout-temperature")).toHaveText(/^\d+°$/);
     await expect(page.locator(".readout-rain")).toHaveText("60%");
+    await expect(page.locator(".readout-clouds")).toHaveText("100%");
+    await expect(page.locator(".readout-clouds")).toHaveAttribute("title", "Cloud cover");
     // A vertical line has no width, so Playwright calls it hidden: read its display instead.
     const shown = await page
       .locator(".chart-marker")

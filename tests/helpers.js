@@ -16,10 +16,20 @@ function addDays(day, count) {
 }
 
 const codes = [2, 61, 3, 0, 0, 2, 63];
+/** The cloud cover of a day by its sky; an hour with rain is overcast. */
+const covers = new Map([
+  [0, 5],
+  [2, 45],
+  [3, 90],
+  [61, 80],
+  [63, 95],
+]);
 
 /**
  * A made-up Open-Meteo answer for 7 days from `first`: a mild day curve, rain in the afternoon of
- * some days, with light rain as the sky of those hours, and the sun up from 07:12 to 18:51.
+ * some days, with light rain as the sky of those hours, and the sun up from 07:12 to 18:51. A rainy
+ * hour is overcast, with 0.4 mm of rain, and 5 mm from 15:00 to 17:00; the other hours have the
+ * cloud cover of their day's sky.
  */
 export function forecastFor(first = testToday, { warmer = 0 } = {}) {
   const days = Array.from({ length: 7 }, (_, index) => addDays(first, index));
@@ -27,6 +37,8 @@ export function forecastFor(first = testToday, { warmer = 0 } = {}) {
   const temperature = [];
   const rain = [];
   const sky = [];
+  const clouds = [];
+  const precipitation = [];
   days.forEach((day, index) => {
     for (let hour = 0; hour < 24; hour += 1) {
       time.push(`${day}T${String(hour).padStart(2, "0")}:00`);
@@ -36,6 +48,8 @@ export function forecastFor(first = testToday, { warmer = 0 } = {}) {
       rain.push(chance);
       // A rainy hour has light rain; the others have the sky of their day.
       sky.push(chance > 0 ? 61 : codes[index]);
+      clouds.push(chance > 0 ? 100 : covers.get(codes[index]));
+      precipitation.push(chance === 0 ? 0 : hour >= 15 && hour < 17 ? 5 : 0.4);
     }
   });
   return {
@@ -43,7 +57,14 @@ export function forecastFor(first = testToday, { warmer = 0 } = {}) {
     longitude: 2.29,
     timezone: "UTC",
     current: { time: `${first}T14:15`, temperature_2m: 14.2, weather_code: 2, is_day: 1 },
-    hourly: { time, temperature_2m: temperature, precipitation_probability: rain, weather_code: sky },
+    hourly: {
+      time,
+      temperature_2m: temperature,
+      precipitation_probability: rain,
+      precipitation,
+      cloud_cover: clouds,
+      weather_code: sky,
+    },
     daily: {
       time: days,
       weather_code: codes,

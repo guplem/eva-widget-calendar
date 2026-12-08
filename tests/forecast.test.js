@@ -7,6 +7,7 @@ import {
   airQualityOf,
   airQualityUrl,
   chartScale,
+  cloudCurtain,
   degrees,
   forecastUrl,
   geocodeUrl,
@@ -14,6 +15,7 @@ import {
   hourOf,
   pointOf,
   readForecast,
+  rainLevel,
   readPlace,
   sky,
   townNames,
@@ -32,7 +34,10 @@ test("the location leaves the device with two decimals only", () => {
   assert.equal(forecast.searchParams.get("latitude"), "48.86");
   assert.equal(forecast.searchParams.get("longitude"), "2.29");
   assert.equal(forecast.searchParams.get("forecast_days"), "7");
-  assert.equal(forecast.searchParams.get("hourly"), "temperature_2m,precipitation_probability,weather_code");
+  assert.equal(
+    forecast.searchParams.get("hourly"),
+    "temperature_2m,precipitation_probability,precipitation,cloud_cover,weather_code",
+  );
   assert.equal(forecast.searchParams.get("temperature_unit"), "celsius");
   assert.equal(new URL(forecastUrl(point, "fahrenheit")).searchParams.get("temperature_unit"), "fahrenheit");
   const air = new URL(airQualityUrl(point));
@@ -91,6 +96,11 @@ test("each day gets its 24 hours, its sun times in hours and its UV", () => {
   assert.equal(today.hours[17].rain, 35);
   // The sky of each hour too, for the details of an event.
   assert.equal(today.hours[17].code, 61);
+  // The cloud cover and the rain in mm of each hour, for the chart.
+  assert.equal(today.hours[17].clouds, 100);
+  assert.equal(today.hours[17].precipitation, 0.4);
+  assert.equal(today.hours[9].clouds, 45);
+  assert.equal(today.hours[9].precipitation, 0);
   assert.equal(today.sunrise, 7.2);
   assert.equal(today.uv, 3.2);
   assert.deepEqual(forecast.now, { temperature: 14.2, code: 2, isDay: true });
@@ -100,10 +110,14 @@ test("each day gets its 24 hours, its sun times in hours and its UV", () => {
 
 test("the readout runs the temperature in a line between two hours", () => {
   const day = {
-    hours: Array.from({ length: 24 }, (_, hour) => ({ temperature: hour, rain: hour === 10 ? 40 : 0 })),
+    hours: Array.from({ length: 24 }, (_, hour) => ({
+      temperature: hour,
+      rain: hour === 10 ? 40 : 0,
+      clouds: hour === 10 ? 75 : 10,
+    })),
   };
-  assert.deepEqual(weatherAt(day, 10.5), { temperature: 10.5, rain: 40 });
-  assert.deepEqual(weatherAt(day, 23.9), { temperature: 23, rain: 0 });
+  assert.deepEqual(weatherAt(day, 10.5), { temperature: 10.5, rain: 40, clouds: 75 });
+  assert.deepEqual(weatherAt(day, 23.9), { temperature: 23, rain: 0, clouds: 10 });
 });
 
 test("one scale for every day, with the round temperatures as its reference lines", () => {
@@ -150,6 +164,55 @@ test("the twilight: night before dawn and after dusk, a smooth fade of two hours
   assert.ok(early.every((stop) => stop.hour >= 0 && stop.hour <= 24));
   // With no sunrise and no sunset, nothing is drawn.
   assert.deepEqual(twilight(null, null), []);
+});
+
+test("the clouds hang from the top of the chart: their length is the cloud cover", () => {
+  const hours = (cover) => Array.from({ length: 24 }, (_, hour) => ({ clouds: cover(hour) }));
+  const full = cloudCurtain(
+    hours(() => 100),
+    { clouds: 100 },
+  );
+  assert.ok(full.startsWith("M0,0 L0,100"));
+  assert.ok(full.endsWith("L24,0 Z"));
+  // A clear sky draws a curtain of no length, and the curve never leaves the chart.
+  const clear = cloudCurtain(
+    hours(() => 0),
+    null,
+  );
+  assert.ok(clear.startsWith("M0,0 L0,0"));
+  const numbers = (path) => [...path.matchAll(/-?\d+(?:\.\d+)?/gu)].map((match) => Number(match[0]));
+  const mixed = cloudCurtain(
+    hours((hour) => (hour % 2 === 0 ? 0 : 100)),
+    null,
+  );
+  assert.ok(numbers(mixed).every((value) => value >= 0 && value <= 100));
+  // The line runs on to the first hour of the next day, as the temperature does.
+  assert.ok(
+    cloudCurtain(
+      hours(() => 0),
+      { clouds: 60 },
+    ).includes(" 24,60"),
+  );
+  // An hour with no cover is skipped; with fewer than two, there is no curtain.
+  const gaps = hours((hour) => (hour === 3 ? null : 50));
+  assert.ok(cloudCurtain(gaps, null) !== null);
+  assert.equal(
+    cloudCurtain(
+      hours(() => null),
+      null,
+    ),
+    null,
+  );
+});
+
+test("the rain bars get darker with more rain: light, medium and heavy by the millimetres", () => {
+  assert.equal(rainLevel(0), "light");
+  assert.equal(rainLevel(0.4), "light");
+  assert.equal(rainLevel(null), "light");
+  assert.equal(rainLevel(1), "medium");
+  assert.equal(rainLevel(3.9), "medium");
+  assert.equal(rainLevel(4), "heavy");
+  assert.equal(rainLevel(12), "heavy");
 });
 
 test("the words of the sky, the air quality and the degrees", () => {
